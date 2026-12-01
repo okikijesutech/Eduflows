@@ -7,6 +7,7 @@ import {
   outboxEvents,
   rlsSmokeRecords,
   students,
+  subjectScores,
   user,
   type MembershipRole,
 } from "./schema";
@@ -122,6 +123,11 @@ export async function listAttendanceWithoutTenantContext(): Promise<unknown[]> {
 export async function listOutboxWithoutTenantContext(): Promise<unknown[]> {
   const appDb = getAppDb();
   return appDb.select({ id: outboxEvents.id }).from(outboxEvents);
+}
+
+export async function listSubjectScoresWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: subjectScores.id }).from(subjectScores);
 }
 
 export async function findStudentIdByAdmissionNo(
