@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { closeDbConnections, getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
 import {
+  admissionApplications,
   attendanceRecords,
   auditLogs,
   memberships,
@@ -156,6 +157,11 @@ export async function countAuditLogsForTenant(tenantId: string): Promise<number>
     const rows = await tx.select({ id: auditLogs.id }).from(auditLogs);
     return rows.length;
   });
+}
+
+export async function listApplicationsWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: admissionApplications.id }).from(admissionApplications);
 }
 
 export async function findStudentIdByAdmissionNo(
