@@ -23,6 +23,8 @@ export type AnnouncementAudience = "all" | "staff" | "parents";
 export type OutboxEventType = "attendance.absent_alert" | "announcement.broadcast";
 export type OutboxStatus = "pending" | "dispatched" | "failed";
 export type GradingScale = "waec" | "af";
+export type InvoiceStatus = "unpaid" | "partial" | "paid";
+export type PaymentChannel = "paystack" | "bank_transfer" | "cash";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -449,3 +451,84 @@ export const termResultPublications = pgTable(
     ),
   ],
 );
+
+/**
+ * Phase 5: Fees & immutable audit logs (all tenant-scoped with forced Postgres RLS).
+ */
+export const feeStructures = pgTable("fee_structures", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  termId: uuid("term_id")
+    .notNull()
+    .references(() => terms.id, { onDelete: "cascade" }),
+  classId: uuid("class_id")
+    .notNull()
+    .references(() => classes.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  amountKobo: integer("amount_kobo").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const studentInvoices = pgTable(
+  "student_invoices",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    termId: uuid("term_id")
+      .notNull()
+      .references(() => terms.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    totalKobo: integer("total_kobo").notNull(),
+    paidKobo: integer("paid_kobo").notNull().default(0),
+    status: text("status").$type<InvoiceStatus>().notNull().default("unpaid"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("student_invoices_tenant_term_student_idx").on(
+      table.tenantId,
+      table.termId,
+      table.studentId,
+    ),
+  ],
+);
+
+export const feePayments = pgTable(
+  "fee_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => studentInvoices.id, { onDelete: "cascade" }),
+    amountKobo: integer("amount_kobo").notNull(),
+    channel: text("channel").$type<PaymentChannel>().notNull(),
+    providerRef: text("provider_ref"),
+    recordedBy: text("recorded_by").references(() => user.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("fee_payments_tenant_provider_ref_idx").on(table.tenantId, table.providerRef),
+  ],
+);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: text("target_id").notNull(),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

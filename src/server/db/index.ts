@@ -22,6 +22,10 @@ export {
   schoolBranding,
   subjectScores,
   termResultPublications,
+  feeStructures,
+  studentInvoices,
+  feePayments,
+  auditLogs,
   rlsSmokeRecords,
   type TenantTier,
   type TenantStatus,
@@ -36,4 +40,6 @@ export {
   type OutboxEventType,
   type OutboxStatus,
   type GradingScale,
+  type InvoiceStatus,
+  type PaymentChannel,
 } from "./schema";
