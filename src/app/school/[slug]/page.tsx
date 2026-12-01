@@ -19,6 +19,9 @@ export default async function SchoolLandingPage({ params }: { params: Promise<{ 
       <p>
         <Link href="/login">Sign in with Phone OTP</Link>
       </p>
+      <p>
+        <Link href="/apply">Apply for Admission</Link>
+      </p>
     </main>
   );
 }
