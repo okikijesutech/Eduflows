@@ -43,6 +43,11 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
           <Link href="/portal/attendance">Daily Attendance</Link>
         </p>
       ) : null}
+      {session.role === "admin" || session.role === "teacher" ? (
+        <p>
+          <Link href="/portal/lessons">Curriculum Lesson Notes (AI)</Link>
+        </p>
+      ) : null}
       <p>
         <Link href="/portal/announcements">School Announcements</Link>
       </p>
