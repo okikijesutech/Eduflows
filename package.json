@@ -17,11 +17,13 @@
     "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
+    "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.1",
     "next": "^16.1.1",
     "postgres": "^3.4.8",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.1.0",
