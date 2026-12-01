@@ -26,6 +26,8 @@ export type GradingScale = "waec" | "af";
 export type InvoiceStatus = "unpaid" | "partial" | "paid";
 export type PaymentChannel = "paystack" | "bank_transfer" | "cash";
 export type ApplicationStatus = "pending" | "shortlisted" | "admitted" | "rejected" | "enrolled";
+export type ExamAlignment = "WAEC" | "NECO" | "JAMB" | "BECE" | "NERDC";
+export type LessonNoteStatus = "draft" | "submitted" | "approved" | "revision_requested";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -559,4 +561,70 @@ export const admissionApplications = pgTable("admission_applications", {
   reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Phase 7: AI Layer (confirmed global curriculum schemes + RLS-scoped lesson notes).
+ */
+export const curriculumSchemes = pgTable(
+  "curriculum_schemes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    classLevel: text("class_level").notNull(),
+    subject: text("subject").notNull(),
+    termName: text("term_name").$type<TermName>().notNull(),
+    weekNumber: integer("week_number").notNull(),
+    topic: text("topic").notNull(),
+    objectives: jsonb("objectives").$type<string[]>().notNull().default([]),
+    examAlignment: text("exam_alignment").$type<ExamAlignment>().notNull().default("BECE"),
+    isConfirmed: boolean("is_confirmed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("curriculum_schemes_unique_idx").on(
+      table.classLevel,
+      table.subject,
+      table.termName,
+      table.weekNumber,
+    ),
+  ],
+);
+
+export const lessonNotes = pgTable("lesson_notes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  schemeId: uuid("scheme_id")
+    .notNull()
+    .references(() => curriculumSchemes.id, { onDelete: "restrict" }),
+  authorUserId: text("author_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  generatedContent: text("generated_content").notNull(),
+  editedContent: text("edited_content").notNull(),
+  status: text("status").$type<LessonNoteStatus>().notNull().default("draft"),
+  reviewerUserId: text("reviewer_user_id").references(() => user.id, { onDelete: "set null" }),
+  reviewComment: text("review_comment"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const lessonNoteEditSignals = pgTable("lesson_note_edit_signals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  lessonNoteId: uuid("lesson_note_id")
+    .notNull()
+    .references(() => lessonNotes.id, { onDelete: "cascade" }),
+  schemeId: uuid("scheme_id")
+    .notNull()
+    .references(() => curriculumSchemes.id, { onDelete: "cascade" }),
+  teacherUserId: text("teacher_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  editSummary: jsonb("edit_summary").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

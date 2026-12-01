@@ -1,6 +1,7 @@
 import { fakerEN_NG as faker } from "@faker-js/faker";
 import { eq } from "drizzle-orm";
 import { closeDbConnections, getMigrationConnection } from "../client";
+import { seedJss1PilotSchemes } from "../ai-lessons";
 import { memberships, tenants, user } from "../schema";
 import { assertNotProduction } from "./guard";
 
@@ -82,6 +83,8 @@ export async function createTwoFakeSchools(): Promise<{
       { tenantId: schoolB.id, userId: demoAdminUserId, role: "admin", status: "active" },
     ])
     .onConflictDoNothing();
+
+  await seedJss1PilotSchemes();
 
   return { schoolA, schoolB, demoAdminUserId };
 }
