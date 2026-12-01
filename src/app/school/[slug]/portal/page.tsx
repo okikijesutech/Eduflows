@@ -1,0 +1,27 @@
+import { notFound, redirect } from "next/navigation";
+import { requireTenantSession } from "@/server/auth/context";
+import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+export default async function SchoolPortalPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const tenant = await findActiveTenantBySlug(slug);
+
+  if (!tenant) {
+    notFound();
+  }
+
+  const session = await requireTenantSession(tenant.id);
+  if (!session) {
+    redirect("/login");
+  }
+
+  return (
+    <main
+      style={{ maxWidth: 640, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
+    >
+      <h1>{tenant.name} Portal</h1>
+      <p>Signed in as {session.role}.</p>
+      <p>Tier: {tenant.tier}</p>
+    </main>
+  );
+}
