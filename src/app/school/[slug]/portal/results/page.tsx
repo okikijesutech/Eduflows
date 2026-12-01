@@ -1,5 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { getStudentReportCard } from "@/server/db/results";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -30,63 +31,120 @@ export default async function SchoolResultsPage({
       : null;
 
   return (
-    <main
-      style={{ maxWidth: 760, margin: "2rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <p>
-        <Link href="/portal">&larr; Back to Portal</Link>
-      </p>
-      <h1>{tenant.name} — Term Results</h1>
+    <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/results">
+      <div className="print:hidden">
+        <PageHeader
+          title="Term Results"
+          subtitle="Published academic grades and printable report cards."
+        />
+      </div>
+
       {!report ? (
-        <p>Select a published term and student to view a printable report card.</p>
+        <EmptyState
+          title="No report card selected"
+          description="Select a published term and student to view or print a report card."
+        />
       ) : (
-        <section style={{ border: "1px solid #ccc", padding: "1.5rem", marginTop: "1rem" }}>
-          <header style={{ borderBottom: "1px solid #ddd", paddingBottom: "1rem" }}>
-            <h2>{report.school.name}</h2>
-            {report.school.motto ? <p>{report.school.motto}</p> : null}
-            {report.school.address ? <p>{report.school.address}</p> : null}
-            <p>
-              <strong>Student:</strong> {report.student.fullName} ({report.student.admissionNo})
-              {" | "}
-              <strong>Class:</strong> {report.className} {" | "}
-              <strong>Term:</strong> {report.termName}
-            </p>
+        <Card className="print:border-0 print:p-0 print:shadow-none">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="flex items-center gap-3">
+              {report.school.logoDataUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={report.school.logoDataUrl}
+                  alt={`${report.school.name} logo`}
+                  width={56}
+                  height={56}
+                  className="h-14 w-14 rounded-lg object-contain"
+                />
+              ) : null}
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">{report.school.name}</h2>
+                {report.school.motto ? (
+                  <p className="text-xs text-slate-600 italic">{report.school.motto}</p>
+                ) : null}
+                {report.school.address ? (
+                  <p className="text-xs text-slate-500">{report.school.address}</p>
+                ) : null}
+              </div>
+            </div>
+            <Badge tone={report.published ? "emerald" : "amber"}>
+              {report.published ? "Published" : "Draft"}
+            </Badge>
           </header>
 
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "1rem" }}>
-            <thead>
-              <tr>
-                <th align="left">Subject</th>
-                <th align="right">CA</th>
-                <th align="right">Exam</th>
-                <th align="right">Total</th>
-                <th align="left">Grade</th>
-                <th align="left">Remark</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.scores.map((s) => (
-                <tr key={s.subjectCode}>
-                  <td>{s.subjectName}</td>
-                  <td align="right">{s.caScore}</td>
-                  <td align="right">{s.examScore}</td>
-                  <td align="right">{s.totalScore}</td>
-                  <td>{s.grade}</td>
-                  <td>{s.remark}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <dl className="mt-4 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-slate-500">Student</dt>
+              <dd className="font-semibold text-slate-900">
+                {report.student.fullName} ({report.student.admissionNo})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Class</dt>
+              <dd className="font-semibold text-slate-900">{report.className}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Term</dt>
+              <dd className="font-semibold text-slate-900">{report.termName}</dd>
+            </div>
+          </dl>
 
-          <footer style={{ marginTop: "1.5rem" }}>
-            <p>
-              <strong>Total:</strong> {report.summary.grandTotal} | <strong>Average:</strong>{" "}
-              {report.summary.average}% | <strong>Position:</strong>{" "}
-              {report.summary.position ?? "-"} of {report.summary.classSize}
-            </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                  <th className="py-2 pr-3">Subject</th>
+                  <th className="px-2 py-2 text-right">CA</th>
+                  <th className="px-2 py-2 text-right">Exam</th>
+                  <th className="px-2 py-2 text-right">Total</th>
+                  <th className="px-2 py-2">Grade</th>
+                  <th className="py-2 pl-2">Remark</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {report.scores.map((s) => (
+                  <tr key={s.subjectCode}>
+                    <td className="py-2 pr-3 font-medium text-slate-900">{s.subjectName}</td>
+                    <td className="px-2 py-2 text-right text-slate-700">{s.caScore}</td>
+                    <td className="px-2 py-2 text-right text-slate-700">{s.examScore}</td>
+                    <td className="px-2 py-2 text-right font-semibold text-slate-900">
+                      {s.totalScore}
+                    </td>
+                    <td className="px-2 py-2 font-semibold text-indigo-700">{s.grade}</td>
+                    <td className="py-2 pl-2 text-slate-600">{s.remark}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 text-sm">
+            <div className="flex flex-wrap gap-4">
+              <span>
+                <strong>Total:</strong> {report.summary.grandTotal}
+              </span>
+              <span>
+                <strong>Average:</strong> {report.summary.average}%
+              </span>
+              <span>
+                <strong>Position:</strong> {report.summary.position ?? "-"} of{" "}
+                {report.summary.classSize}
+              </span>
+            </div>
+            {report.school.stampDataUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={report.school.stampDataUrl}
+                alt={`${report.school.name} official stamp`}
+                width={72}
+                height={72}
+                className="h-16 w-16 object-contain"
+              />
+            ) : null}
           </footer>
-        </section>
+        </Card>
       )}
-    </main>
+    </PortalShell>
   );
 }

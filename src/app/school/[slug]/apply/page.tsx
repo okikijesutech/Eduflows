@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Card } from "@/components/ui";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 import { ApplyForm } from "./apply-form";
 
@@ -9,14 +10,19 @@ export default async function SchoolApplyPage({ params }: { params: Promise<{ sl
   if (!tenant) notFound();
 
   return (
-    <main
-      style={{ maxWidth: 560, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <p>
-        <Link href="/">&larr; Back to {tenant.name}</Link>
+    <main className="mx-auto max-w-xl px-4 py-10">
+      <p className="mb-4 text-sm">
+        <Link href="/" className="font-medium text-indigo-700 hover:underline">
+          &larr; Back to {tenant.name}
+        </Link>
       </p>
-      <h1>Apply to {tenant.name}</h1>
-      <ApplyForm schoolName={tenant.name} />
+      <Card className="p-6">
+        <h1 className="text-xl font-bold text-slate-900">Apply to {tenant.name}</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Complete this short form to submit an admission inquiry.
+        </p>
+        <ApplyForm schoolName={tenant.name} />
+      </Card>
     </main>
   );
 }

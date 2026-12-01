@@ -1,8 +1,18 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { Badge, Card, EmptyState, PageHeader, type BadgeTone } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import type { ApplicationStatus } from "@/server/db";
 import { listApplications } from "@/server/db/admissions";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+const STATUS_TONE: Record<ApplicationStatus, BadgeTone> = {
+  pending: "amber",
+  shortlisted: "indigo",
+  admitted: "emerald",
+  enrolled: "emerald",
+  rejected: "rose",
+};
 
 export default async function SchoolAdmissionsPage({
   params,
@@ -19,27 +29,35 @@ export default async function SchoolAdmissionsPage({
   const apps = await listApplications(tenant.id);
 
   return (
-    <main
-      style={{ maxWidth: 720, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <p>
-        <Link href="/portal">&larr; Back to Portal</Link>
-      </p>
-      <h1>{tenant.name} — Admissions</h1>
+    <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/admissions">
+      <PageHeader
+        title="Admissions Intake"
+        subtitle="Review applicants and enroll admitted students."
+      />
+
       {apps.length === 0 ? (
-        <p>No applications yet.</p>
+        <EmptyState
+          title="No applications yet"
+          description="Prospective parents can apply via your school's public /apply link."
+        />
       ) : (
-        <ul>
+        <div className="space-y-3">
           {apps.map((app) => (
-            <li key={app.id} style={{ marginBottom: "0.75rem" }}>
-              <strong>
-                {app.firstName} {app.lastName}
-              </strong>{" "}
-              ({app.targetClassName}) — Status: <code>{app.status}</code>
-            </li>
+            <Card key={app.id} className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  {app.firstName} {app.lastName}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Target: {app.targetClassName} &middot; Guardian: {app.guardianName} (
+                  {app.guardianPhone})
+                </p>
+              </div>
+              <Badge tone={STATUS_TONE[app.status]}>{app.status}</Badge>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
-    </main>
+    </PortalShell>
   );
 }

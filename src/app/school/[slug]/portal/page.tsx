@@ -1,59 +1,88 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
 export default async function SchoolPortalPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const tenant = await findActiveTenantBySlug(slug);
-
-  if (!tenant) {
-    notFound();
-  }
+  if (!tenant) notFound();
 
   const session = await requireTenantSession(tenant.id);
-  if (!session) {
-    redirect("/login");
-  }
+  if (!session) redirect("/login");
+
+  const cards = [
+    ...(session.role === "admin"
+      ? [
+          {
+            href: "/portal/roster",
+            title: "School Roster",
+            desc: "Manage classes, staff, students, and bulk CSV imports.",
+          },
+          {
+            href: "/portal/fees",
+            title: "Fees & Collection",
+            desc: "Track termly invoices, Paystack settlements, and arrears.",
+          },
+          {
+            href: "/portal/admissions",
+            title: "Admissions Intake",
+            desc: "Review applicants and enroll with auto admission numbers.",
+          },
+        ]
+      : []),
+    ...(session.role === "admin" || session.role === "teacher"
+      ? [
+          {
+            href: "/portal/attendance",
+            title: "Daily Attendance",
+            desc: "Mark attendance offline-tolerantly with automatic parent alerts.",
+          },
+          {
+            href: "/portal/lessons",
+            title: "AI Lesson Notes",
+            desc: "Generate curriculum-grounded notes for JSS 1 Basic Science & Math.",
+          },
+        ]
+      : []),
+    {
+      href: "/portal/results",
+      title: "Term Results",
+      desc: "View published grades and printable school-branded report cards.",
+    },
+    {
+      href: "/portal/announcements",
+      title: "Announcements",
+      desc: "Read school-wide notices for staff, parents, and students.",
+    },
+  ];
 
   return (
-    <main
-      style={{ maxWidth: 640, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <h1>{tenant.name} Portal</h1>
-      <p>Signed in as {session.role}.</p>
-      <p>Tier: {tenant.tier}</p>
-      {session.role === "admin" ? (
-        <p>
-          <Link href="/portal/roster">Manage School Roster &amp; CSV Import</Link>
-        </p>
-      ) : null}
-      {session.role === "admin" ? (
-        <p>
-          <Link href="/portal/fees">Fees &amp; Collection</Link>
-        </p>
-      ) : null}
-      {session.role === "admin" ? (
-        <p>
-          <Link href="/portal/admissions">Admissions Intake</Link>
-        </p>
-      ) : null}
-      {session.role === "admin" || session.role === "teacher" ? (
-        <p>
-          <Link href="/portal/attendance">Daily Attendance</Link>
-        </p>
-      ) : null}
-      {session.role === "admin" || session.role === "teacher" ? (
-        <p>
-          <Link href="/portal/lessons">Curriculum Lesson Notes (AI)</Link>
-        </p>
-      ) : null}
-      <p>
-        <Link href="/portal/announcements">School Announcements</Link>
-      </p>
-      <p>
-        <Link href="/portal/results">Term Results &amp; Report Cards</Link>
-      </p>
-    </main>
+    <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal">
+      <PageHeader
+        title={`${tenant.name} Portal`}
+        subtitle="Select a module below or use the navigation bar."
+        action={<Badge tone="slate">{tenant.tier} plan</Badge>}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {cards.map((card) => (
+          <Link
+            key={card.href}
+            href={card.href}
+            className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+          >
+            <Card className="h-full transition-colors group-hover:border-indigo-300 group-hover:bg-indigo-50/30">
+              <h2 className="text-base font-semibold text-slate-900 group-hover:text-indigo-700">
+                {card.title}
+              </h2>
+              <p className="mt-1.5 text-sm text-slate-600">{card.desc}</p>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </PortalShell>
   );
 }

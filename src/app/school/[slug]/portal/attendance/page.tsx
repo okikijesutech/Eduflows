@@ -1,8 +1,13 @@
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { Card, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
-import { AttendanceSyncStatus } from "./attendance-client";
+
+const AttendanceSyncStatus = dynamic(() =>
+  import("./attendance-client").then((mod) => ({ default: mod.AttendanceSyncStatus })),
+);
 
 export default async function SchoolAttendancePage({
   params,
@@ -17,15 +22,18 @@ export default async function SchoolAttendancePage({
   if (!session) redirect("/login");
 
   return (
-    <main
-      style={{ maxWidth: 680, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <p>
-        <Link href="/portal">&larr; Back to Portal</Link>
-      </p>
-      <h1>{tenant.name} — Daily Attendance</h1>
-      <p>Offline-tolerant attendance sync enabled for low-bandwidth networks.</p>
-      <AttendanceSyncStatus />
-    </main>
+    <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/attendance">
+      <PageHeader
+        title="Daily Attendance"
+        subtitle="Offline-tolerant attendance marking with automatic parent alerts."
+      />
+      <Card className="space-y-4">
+        <p className="text-sm text-slate-600">
+          Submissions made while offline are queued safely on your device and synced automatically
+          when your connection returns.
+        </p>
+        <AttendanceSyncStatus />
+      </Card>
+    </PortalShell>
   );
 }

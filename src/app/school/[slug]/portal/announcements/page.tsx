@@ -1,5 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { listAnnouncements } from "@/server/db/daily-ops";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -19,24 +20,27 @@ export default async function SchoolAnnouncementsPage({
   const items = await listAnnouncements(tenant.id);
 
   return (
-    <main
-      style={{ maxWidth: 680, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}
-    >
-      <p>
-        <Link href="/portal">&larr; Back to Portal</Link>
-      </p>
-      <h1>{tenant.name} — Announcements</h1>
+    <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/announcements">
+      <PageHeader title="Announcements" subtitle="School-wide notices and updates." />
+
       {items.length === 0 ? (
-        <p>No announcements yet.</p>
+        <EmptyState
+          title="No announcements yet"
+          description="Published notices from school administrators will appear here."
+        />
       ) : (
-        <ul>
+        <div className="space-y-3">
           {items.map((item) => (
-            <li key={item.id} style={{ marginBottom: "1rem" }}>
-              <strong>{item.title}</strong> ({item.audience})<p>{item.body}</p>
-            </li>
+            <Card key={item.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-slate-900">{item.title}</h2>
+                <Badge tone="indigo">{item.audience}</Badge>
+              </div>
+              <p className="mt-2 text-sm whitespace-pre-line text-slate-700">{item.body}</p>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
-    </main>
+    </PortalShell>
   );
 }
