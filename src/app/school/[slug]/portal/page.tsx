@@ -28,6 +28,11 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
           <Link href="/portal/roster">Manage School Roster &amp; CSV Import</Link>
         </p>
       ) : null}
+      {session.role === "admin" ? (
+        <p>
+          <Link href="/portal/fees">Fees &amp; Collection</Link>
+        </p>
+      ) : null}
       {session.role === "admin" || session.role === "teacher" ? (
         <p>
           <Link href="/portal/attendance">Daily Attendance</Link>
