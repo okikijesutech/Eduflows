@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -17,6 +18,10 @@ export type TermName = "First Term" | "Second Term" | "Third Term";
 export type StudentGender = "M" | "F";
 export type StudentStatus = "active" | "graduated" | "withdrawn";
 export type GuardianRelationship = "mother" | "father" | "guardian";
+export type AttendanceStatus = "present" | "absent" | "late" | "excused";
+export type AnnouncementAudience = "all" | "staff" | "parents";
+export type OutboxEventType = "attendance.absent_alert" | "announcement.broadcast";
+export type OutboxStatus = "pending" | "dispatched" | "failed";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -296,5 +301,70 @@ export const guardianLinks = pgTable(
       table.studentId,
       table.guardianPhone,
     ),
+  ],
+);
+
+/**
+ * Phase 3: Daily Ops tables (all tenant-scoped with forced Postgres RLS).
+ */
+export const attendanceRecords = pgTable(
+  "attendance_records",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    termId: uuid("term_id").references(() => terms.id, { onDelete: "set null" }),
+    classArmId: uuid("class_arm_id")
+      .notNull()
+      .references(() => classArms.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    attendanceDate: date("attendance_date").notNull(),
+    status: text("status").$type<AttendanceStatus>().notNull(),
+    markedBy: text("marked_by").references(() => user.id, { onDelete: "set null" }),
+    clientMutationId: text("client_mutation_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("attendance_records_tenant_student_date_idx").on(
+      table.tenantId,
+      table.studentId,
+      table.attendanceDate,
+    ),
+  ],
+);
+
+export const announcements = pgTable("announcements", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  audience: text("audience").$type<AnnouncementAudience>().notNull().default("all"),
+  publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const outboxEvents = pgTable(
+  "outbox_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    eventType: text("event_type").$type<OutboxEventType>().notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    status: text("status").$type<OutboxStatus>().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("outbox_events_tenant_idempotency_idx").on(table.tenantId, table.idempotencyKey),
   ],
 );

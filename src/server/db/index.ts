@@ -16,6 +16,9 @@ export {
   subjectAssignments,
   students,
   guardianLinks,
+  attendanceRecords,
+  announcements,
+  outboxEvents,
   rlsSmokeRecords,
   type TenantTier,
   type TenantStatus,
@@ -25,4 +28,8 @@ export {
   type StudentGender,
   type StudentStatus,
   type GuardianRelationship,
+  type AttendanceStatus,
+  type AnnouncementAudience,
+  type OutboxEventType,
+  type OutboxStatus,
 } from "./schema";
