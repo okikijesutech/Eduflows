@@ -5,6 +5,8 @@ import {
   admissionApplications,
   attendanceRecords,
   auditLogs,
+  lessonNoteEditSignals,
+  lessonNotes,
   memberships,
   outboxEvents,
   rlsSmokeRecords,
@@ -162,6 +164,18 @@ export async function countAuditLogsForTenant(tenantId: string): Promise<number>
 export async function listApplicationsWithoutTenantContext(): Promise<unknown[]> {
   const appDb = getAppDb();
   return appDb.select({ id: admissionApplications.id }).from(admissionApplications);
+}
+
+export async function listLessonNotesWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: lessonNotes.id }).from(lessonNotes);
+}
+
+export async function countEditSignalsForTenant(tenantId: string): Promise<number> {
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx.select({ id: lessonNoteEditSignals.id }).from(lessonNoteEditSignals);
+    return rows.length;
+  });
 }
 
 export async function findStudentIdByAdmissionNo(
