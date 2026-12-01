@@ -26,6 +26,7 @@ export {
   studentInvoices,
   feePayments,
   auditLogs,
+  admissionApplications,
   rlsSmokeRecords,
   type TenantTier,
   type TenantStatus,
@@ -42,4 +43,5 @@ export {
   type GradingScale,
   type InvoiceStatus,
   type PaymentChannel,
+  type ApplicationStatus,
 } from "./schema";

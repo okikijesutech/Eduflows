@@ -25,6 +25,7 @@ export type OutboxStatus = "pending" | "dispatched" | "failed";
 export type GradingScale = "waec" | "af";
 export type InvoiceStatus = "unpaid" | "partial" | "paid";
 export type PaymentChannel = "paystack" | "bank_transfer" | "cash";
+export type ApplicationStatus = "pending" | "shortlisted" | "admitted" | "rejected" | "enrolled";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -386,6 +387,9 @@ export const schoolBranding = pgTable("school_branding", {
   gradingScale: text("grading_scale").$type<GradingScale>().notNull().default("waec"),
   caMaxScore: integer("ca_max_score").notNull().default(40),
   examMaxScore: integer("exam_max_score").notNull().default(60),
+  admissionNoPrefix: text("admission_no_prefix").notNull().default("ADM"),
+  admissionNoFormat: text("admission_no_format").notNull().default("{PREFIX}/{YYYY}/{SEQ:4}"),
+  admissionNextSeq: integer("admission_next_seq").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -531,4 +535,28 @@ export const auditLogs = pgTable("audit_logs", {
   targetId: text("target_id").notNull(),
   metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Phase 6: Admissions applications (tenant-scoped with forced Postgres RLS).
+ */
+export const admissionApplications = pgTable("admission_applications", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  gender: text("gender").$type<StudentGender>(),
+  targetClassName: text("target_class_name").notNull(),
+  guardianName: text("guardian_name").notNull(),
+  guardianPhone: text("guardian_phone").notNull(),
+  relationship: text("relationship").$type<GuardianRelationship>().notNull().default("guardian"),
+  status: text("status").$type<ApplicationStatus>().notNull().default("pending"),
+  convertedStudentId: uuid("converted_student_id").references(() => students.id, {
+    onDelete: "set null",
+  }),
+  reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
