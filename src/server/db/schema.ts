@@ -22,6 +22,7 @@ export type AttendanceStatus = "present" | "absent" | "late" | "excused";
 export type AnnouncementAudience = "all" | "staff" | "parents";
 export type OutboxEventType = "attendance.absent_alert" | "announcement.broadcast";
 export type OutboxStatus = "pending" | "dispatched" | "failed";
+export type GradingScale = "waec" | "af";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -366,5 +367,85 @@ export const outboxEvents = pgTable(
   },
   (table) => [
     uniqueIndex("outbox_events_tenant_idempotency_idx").on(table.tenantId, table.idempotencyKey),
+  ],
+);
+
+/**
+ * Phase 4: Results & school branding tables (all tenant-scoped with forced Postgres RLS).
+ */
+export const schoolBranding = pgTable("school_branding", {
+  tenantId: uuid("tenant_id")
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  motto: text("motto"),
+  address: text("address"),
+  logoDataUrl: text("logo_data_url"),
+  stampDataUrl: text("stamp_data_url"),
+  gradingScale: text("grading_scale").$type<GradingScale>().notNull().default("waec"),
+  caMaxScore: integer("ca_max_score").notNull().default(40),
+  examMaxScore: integer("exam_max_score").notNull().default(60),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const subjectScores = pgTable(
+  "subject_scores",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    termId: uuid("term_id")
+      .notNull()
+      .references(() => terms.id, { onDelete: "cascade" }),
+    classArmId: uuid("class_arm_id")
+      .notNull()
+      .references(() => classArms.id, { onDelete: "cascade" }),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    caScore: integer("ca_score").notNull().default(0),
+    examScore: integer("exam_score").notNull().default(0),
+    totalScore: integer("total_score").notNull().default(0),
+    grade: text("grade").notNull(),
+    remark: text("remark").notNull(),
+    enteredBy: text("entered_by").references(() => user.id, { onDelete: "set null" }),
+    clientMutationId: text("client_mutation_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("subject_scores_tenant_term_subject_student_idx").on(
+      table.tenantId,
+      table.termId,
+      table.subjectId,
+      table.studentId,
+    ),
+  ],
+);
+
+export const termResultPublications = pgTable(
+  "term_result_publications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    termId: uuid("term_id")
+      .notNull()
+      .references(() => terms.id, { onDelete: "cascade" }),
+    classArmId: uuid("class_arm_id")
+      .notNull()
+      .references(() => classArms.id, { onDelete: "cascade" }),
+    publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("term_result_publications_tenant_term_arm_idx").on(
+      table.tenantId,
+      table.termId,
+      table.classArmId,
+    ),
   ],
 );

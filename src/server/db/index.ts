@@ -19,6 +19,9 @@ export {
   attendanceRecords,
   announcements,
   outboxEvents,
+  schoolBranding,
+  subjectScores,
+  termResultPublications,
   rlsSmokeRecords,
   type TenantTier,
   type TenantStatus,
@@ -32,4 +35,5 @@ export {
   type AnnouncementAudience,
   type OutboxEventType,
   type OutboxStatus,
+  type GradingScale,
 } from "./schema";
