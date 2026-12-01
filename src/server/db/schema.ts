@@ -1,9 +1,22 @@
-import { boolean, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  date,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export type TenantTier = "free" | "pro" | "enterprise";
 export type TenantStatus = "active" | "suspended";
 export type MembershipRole = "admin" | "teacher" | "student" | "parent";
 export type MembershipStatus = "active" | "suspended";
+export type TermName = "First Term" | "Second Term" | "Third Term";
+export type StudentGender = "M" | "F";
+export type StudentStatus = "active" | "graduated" | "withdrawn";
+export type GuardianRelationship = "mother" | "father" | "guardian";
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -111,3 +124,177 @@ export const rlsSmokeRecords = pgTable("rls_smoke_records", {
   label: text("label").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Phase 2: Roster tables (all tenant-scoped with forced Postgres RLS).
+ */
+export const academicSessions = pgTable(
+  "academic_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isActive: boolean("is_active").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("academic_sessions_tenant_name_idx").on(table.tenantId, table.name)],
+);
+
+export const terms = pgTable(
+  "terms",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => academicSessions.id, { onDelete: "cascade" }),
+    name: text("name").$type<TermName>().notNull(),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    isActive: boolean("is_active").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("terms_tenant_session_name_idx").on(table.tenantId, table.sessionId, table.name),
+  ],
+);
+
+export const classes = pgTable(
+  "classes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("classes_tenant_name_idx").on(table.tenantId, table.name)],
+);
+
+export const classArms = pgTable(
+  "class_arms",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("class_arms_tenant_class_name_idx").on(table.tenantId, table.classId, table.name),
+  ],
+);
+
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("subjects_tenant_code_idx").on(table.tenantId, table.code)],
+);
+
+export const staffProfiles = pgTable(
+  "staff_profiles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    staffNo: text("staff_no").notNull(),
+    fullName: text("full_name").notNull(),
+    phoneNumber: text("phone_number").notNull(),
+    roleTitle: text("role_title").notNull().default("Teacher"),
+    status: text("status").$type<"active" | "inactive">().notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("staff_profiles_tenant_staff_no_idx").on(table.tenantId, table.staffNo)],
+);
+
+export const subjectAssignments = pgTable(
+  "subject_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    classArmId: uuid("class_arm_id")
+      .notNull()
+      .references(() => classArms.id, { onDelete: "cascade" }),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staffProfiles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("subject_assignments_tenant_arm_subject_idx").on(
+      table.tenantId,
+      table.classArmId,
+      table.subjectId,
+    ),
+  ],
+);
+
+export const students = pgTable(
+  "students",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    admissionNo: text("admission_no").notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    gender: text("gender").$type<StudentGender>(),
+    dateOfBirth: date("date_of_birth"),
+    classArmId: uuid("class_arm_id").references(() => classArms.id, { onDelete: "set null" }),
+    status: text("status").$type<StudentStatus>().notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("students_tenant_admission_idx").on(table.tenantId, table.admissionNo)],
+);
+
+export const guardianLinks = pgTable(
+  "guardian_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    guardianUserId: text("guardian_user_id").references(() => user.id, { onDelete: "set null" }),
+    guardianName: text("guardian_name").notNull(),
+    guardianPhone: text("guardian_phone").notNull(),
+    relationship: text("relationship").$type<GuardianRelationship>().notNull().default("guardian"),
+    isPrimary: boolean("is_primary").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("guardian_links_tenant_student_phone_idx").on(
+      table.tenantId,
+      table.studentId,
+      table.guardianPhone,
+    ),
+  ],
+);
