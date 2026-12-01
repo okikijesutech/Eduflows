@@ -14,12 +14,14 @@
     "test:db": "vitest run tests/db",
     "db:migrate": "tsx src/server/db/migrate.ts",
     "db:seed": "tsx src/server/db/seed/index.ts",
+    "worker:start": "tsx src/worker/index.ts",
     "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.1",
     "next": "^16.1.1",
+    "pg-boss": "^12.40.0",
     "postgres": "^3.4.8",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
