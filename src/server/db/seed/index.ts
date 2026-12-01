@@ -1,9 +1,11 @@
 import { fakerEN_NG as faker } from "@faker-js/faker";
+import { eq } from "drizzle-orm";
 import { closeDbConnections, getMigrationConnection } from "../client";
-import { tenants } from "../schema";
+import { memberships, tenants, user } from "../schema";
 import { assertNotProduction } from "./guard";
 
 const SEED_VALUE = 42;
+export const DEMO_ADMIN_PHONE = "+2348030000001";
 
 export interface SeededSchool {
   id: string;
@@ -12,12 +14,13 @@ export interface SeededSchool {
 }
 
 /**
- * Deterministically creates two fake Nigerian schools for RLS isolation tests.
- * Uses the privileged migration connection and refuses to run in production.
+ * Deterministically creates two fake Nigerian schools and a demo admin user
+ * for local testing and RLS isolation tests. Refuses to run in production.
  */
 export async function createTwoFakeSchools(): Promise<{
   schoolA: SeededSchool;
   schoolB: SeededSchool;
+  demoAdminUserId: string;
 }> {
   assertNotProduction();
   faker.seed(SEED_VALUE);
@@ -56,7 +59,31 @@ export async function createTwoFakeSchools(): Promise<{
     throw new Error("Failed to seed two fake schools.");
   }
 
-  return { schoolA, schoolB };
+  const [existingAdmin] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.phoneNumber, DEMO_ADMIN_PHONE))
+    .limit(1);
+
+  const demoAdminUserId = existingAdmin?.id ?? "seed-demo-admin-001";
+  if (!existingAdmin) {
+    await db.insert(user).values({
+      id: demoAdminUserId,
+      name: "Demo School Admin",
+      phoneNumber: DEMO_ADMIN_PHONE,
+      phoneNumberVerified: true,
+    });
+  }
+
+  await db
+    .insert(memberships)
+    .values([
+      { tenantId: schoolA.id, userId: demoAdminUserId, role: "admin", status: "active" },
+      { tenantId: schoolB.id, userId: demoAdminUserId, role: "admin", status: "active" },
+    ])
+    .onConflictDoNothing();
+
+  return { schoolA, schoolB, demoAdminUserId };
 }
 
 const isDirectExecution =
@@ -67,6 +94,7 @@ if (isDirectExecution) {
   createTwoFakeSchools()
     .then(async ({ schoolA, schoolB }) => {
       console.log("Seeded schools:", schoolA.slug, schoolB.slug);
+      console.log("Demo admin phone:", DEMO_ADMIN_PHONE);
       await closeDbConnections();
     })
     .catch(async (error) => {

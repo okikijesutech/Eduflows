@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { closeDbConnections, getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
-import { rlsSmokeRecords } from "./schema";
+import { memberships, rlsSmokeRecords, user, type MembershipRole } from "./schema";
 
 export async function checkAppRoleNoBypassRls(): Promise<boolean> {
   const { sql: migSql } = getMigrationConnection();
@@ -68,6 +68,37 @@ export async function insertSmokeRecordWithoutTenantContext(
   await appDb.execute(
     sql`INSERT INTO rls_smoke_records (tenant_id, label) VALUES (${tenantId}::uuid, ${label})`,
   );
+}
+
+export async function seedTestUserWithMemberships(
+  phone: string,
+  assignments: { tenantId: string; role: MembershipRole }[],
+): Promise<string> {
+  const { db } = getMigrationConnection();
+  const userId = `test-user-${crypto.randomUUID()}`;
+  await db.insert(user).values({
+    id: userId,
+    name: "Test User",
+    phoneNumber: phone,
+    phoneNumberVerified: true,
+  });
+
+  if (assignments.length > 0) {
+    await db.insert(memberships).values(
+      assignments.map((a) => ({
+        tenantId: a.tenantId,
+        userId,
+        role: a.role,
+        status: "active" as const,
+      })),
+    );
+  }
+  return userId;
+}
+
+export async function listMembershipsWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: memberships.id }).from(memberships);
 }
 
 export async function cleanupSmokeRecords(): Promise<void> {
