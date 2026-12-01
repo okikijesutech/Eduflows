@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireTenantSession } from "@/server/auth/context";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -22,6 +23,11 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
       <h1>{tenant.name} Portal</h1>
       <p>Signed in as {session.role}.</p>
       <p>Tier: {tenant.tier}</p>
+      {session.role === "admin" ? (
+        <p>
+          <Link href="/portal/roster">Manage School Roster &amp; CSV Import</Link>
+        </p>
+      ) : null}
     </main>
   );
 }
