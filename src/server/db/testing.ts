@@ -1,7 +1,15 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { closeDbConnections, getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
-import { memberships, rlsSmokeRecords, students, user, type MembershipRole } from "./schema";
+import {
+  attendanceRecords,
+  memberships,
+  outboxEvents,
+  rlsSmokeRecords,
+  students,
+  user,
+  type MembershipRole,
+} from "./schema";
 
 export async function checkAppRoleNoBypassRls(): Promise<boolean> {
   const { sql: migSql } = getMigrationConnection();
@@ -104,6 +112,30 @@ export async function listMembershipsWithoutTenantContext(): Promise<unknown[]> 
 export async function listStudentsWithoutTenantContext(): Promise<unknown[]> {
   const appDb = getAppDb();
   return appDb.select({ id: students.id }).from(students);
+}
+
+export async function listAttendanceWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: attendanceRecords.id }).from(attendanceRecords);
+}
+
+export async function listOutboxWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: outboxEvents.id }).from(outboxEvents);
+}
+
+export async function findStudentIdByAdmissionNo(
+  tenantId: string,
+  admissionNo: string,
+): Promise<string | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select({ id: students.id })
+      .from(students)
+      .where(and(eq(students.tenantId, tenantId), eq(students.admissionNo, admissionNo)))
+      .limit(1);
+    return row?.id ?? null;
+  });
 }
 
 export async function cleanupSmokeRecords(): Promise<void> {
