@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { closeDbConnections, getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
-import { memberships, rlsSmokeRecords, user, type MembershipRole } from "./schema";
+import { memberships, rlsSmokeRecords, students, user, type MembershipRole } from "./schema";
 
 export async function checkAppRoleNoBypassRls(): Promise<boolean> {
   const { sql: migSql } = getMigrationConnection();
@@ -99,6 +99,11 @@ export async function seedTestUserWithMemberships(
 export async function listMembershipsWithoutTenantContext(): Promise<unknown[]> {
   const appDb = getAppDb();
   return appDb.select({ id: memberships.id }).from(memberships);
+}
+
+export async function listStudentsWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: students.id }).from(students);
 }
 
 export async function cleanupSmokeRecords(): Promise<void> {
