@@ -3,9 +3,11 @@ import { closeDbConnections, getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
 import {
   attendanceRecords,
+  auditLogs,
   memberships,
   outboxEvents,
   rlsSmokeRecords,
+  studentInvoices,
   students,
   subjectScores,
   user,
@@ -128,6 +130,32 @@ export async function listOutboxWithoutTenantContext(): Promise<unknown[]> {
 export async function listSubjectScoresWithoutTenantContext(): Promise<unknown[]> {
   const appDb = getAppDb();
   return appDb.select({ id: subjectScores.id }).from(subjectScores);
+}
+
+export async function listInvoicesWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: studentInvoices.id }).from(studentInvoices);
+}
+
+export async function findInvoiceIdForStudent(
+  tenantId: string,
+  studentId: string,
+): Promise<string | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select({ id: studentInvoices.id })
+      .from(studentInvoices)
+      .where(and(eq(studentInvoices.tenantId, tenantId), eq(studentInvoices.studentId, studentId)))
+      .limit(1);
+    return row?.id ?? null;
+  });
+}
+
+export async function countAuditLogsForTenant(tenantId: string): Promise<number> {
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx.select({ id: auditLogs.id }).from(auditLogs);
+    return rows.length;
+  });
 }
 
 export async function findStudentIdByAdmissionNo(
