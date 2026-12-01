@@ -1,0 +1,13 @@
+title = "EduFlows Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore lockfiles, build outputs, and documented placeholder examples"
+paths = [
+  '''pnpm-lock\.yaml''',
+  '''\.next/''',
+  '''node_modules/''',
+  '''\.env\.example''',
+]
