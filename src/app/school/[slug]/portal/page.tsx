@@ -36,6 +36,9 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
       <p>
         <Link href="/portal/announcements">School Announcements</Link>
       </p>
+      <p>
+        <Link href="/portal/results">Term Results &amp; Report Cards</Link>
+      </p>
     </main>
   );
 }
