@@ -12,16 +12,11 @@ const DB_BOUNDARY_PATTERNS = [
   },
 ];
 
+const AI_BOUNDARY_PATHS = ["ai"];
+
 const AI_BOUNDARY_PATTERNS = [
   {
-    group: [
-      "ai",
-      "@ai-sdk/*",
-      "openai",
-      "@anthropic-ai/*",
-      "@google/generative-ai",
-      "@google/genai",
-    ],
+    group: ["@ai-sdk/*", "openai", "@anthropic-ai/*", "@google/generative-ai", "@google/genai"],
     message: "Model/LLM SDK imports are only allowed inside src/server/ai/gateway.ts.",
   },
 ];
@@ -38,6 +33,10 @@ const eslintConfig = [
       "no-restricted-imports": [
         "error",
         {
+          paths: AI_BOUNDARY_PATHS.map((name) => ({
+            name,
+            message: "Model/LLM SDK imports are only allowed inside src/server/ai/gateway.ts.",
+          })),
           patterns: [...DB_BOUNDARY_PATTERNS, ...AI_BOUNDARY_PATTERNS],
         },
       ],
