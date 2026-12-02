@@ -1,9 +1,18 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { getStudentReportCard } from "@/server/db/results";
+import { listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+const ReportCardPicker = dynamic(() =>
+  import("./results-client").then((mod) => ({ default: mod.ReportCardPicker })),
+);
+const ScoreAndPublishControls = dynamic(() =>
+  import("./results-client").then((mod) => ({ default: mod.ScoreAndPublishControls })),
+);
 
 export default async function SchoolResultsPage({
   params,
@@ -20,6 +29,7 @@ export default async function SchoolResultsPage({
   const session = await requireTenantSession(tenant.id);
   if (!session) redirect("/login");
 
+  const options = await listRosterOptions(tenant.id);
   const enforcePublished = session.role === "student" || session.role === "parent";
   const report =
     query.termId && query.studentId
@@ -30,19 +40,52 @@ export default async function SchoolResultsPage({
         })
       : null;
 
+  const isStaff = session.role === "admin" || session.role === "teacher";
+
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/results">
-      <div className="print:hidden">
+      <div className="print:hidden space-y-6 mb-6">
         <PageHeader
           title="Term Results"
           subtitle="Published academic grades and printable report cards."
         />
+
+        <Card>
+          <ReportCardPicker
+            terms={options.terms.map((t) => ({ id: t.id, name: t.name }))}
+            students={options.students.map((s) => ({
+              id: s.id,
+              label: `${s.firstName} ${s.lastName} (${s.admissionNo})`,
+            }))}
+            currentTermId={query.termId}
+            currentStudentId={query.studentId}
+          />
+        </Card>
+
+        {isStaff ? (
+          <Card>
+            <ScoreAndPublishControls
+              role={session.role}
+              terms={options.terms.map((t) => ({ id: t.id, name: t.name }))}
+              classArms={options.classArms.map((a) => ({
+                id: a.id,
+                label: `${a.className} ${a.name}`,
+              }))}
+              subjects={options.subjects.map((s) => ({ id: s.id, name: s.name }))}
+              students={options.students.map((s) => ({
+                id: s.id,
+                label: `${s.firstName} ${s.lastName} (${s.admissionNo})`,
+                classArmId: s.classArmId,
+              }))}
+            />
+          </Card>
+        ) : null}
       </div>
 
       {!report ? (
         <EmptyState
           title="No report card selected"
-          description="Select a published term and student to view or print a report card."
+          description="Select a published term and student above to view or print a report card."
         />
       ) : (
         <Card className="print:border-0 print:p-0 print:shadow-none">

@@ -1,11 +1,15 @@
 import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
-import { Card, PageHeader } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
-import { getFeeSummary } from "@/server/db/fees";
+import { getFeeSummary, getParentInvoicesAndAccounts } from "@/server/db/fees";
+import { listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
+const FeeStructureAndInvoiceForm = dynamic(() =>
+  import("./fees-actions").then((mod) => ({ default: mod.FeeStructureAndInvoiceForm })),
+);
 const ManualPaymentForm = dynamic(() =>
   import("./fees-actions").then((mod) => ({ default: mod.ManualPaymentForm })),
 );
@@ -19,10 +23,71 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
   const tenant = await findActiveTenantBySlug(slug);
   if (!tenant) notFound();
 
-  const session = await requireTenantSession(tenant.id, ["admin"]);
+  const session = await requireTenantSession(tenant.id, ["admin", "parent", "student"]);
   if (!session) redirect("/login");
 
-  const summary = await getFeeSummary(tenant.id);
+  if (session.role !== "admin") {
+    const children = await getParentInvoicesAndAccounts(tenant.id, session.userId);
+    return (
+      <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/fees">
+        <PageHeader title="Fees & Payments" subtitle="View term invoices and transfer accounts." />
+        {children.length === 0 ? (
+          <EmptyState
+            title="No linked student invoices"
+            description="Once the school links your phone number to your child and generates invoices, they will appear here."
+          />
+        ) : (
+          <div className="space-y-4">
+            {children.map((child) => (
+              <Card key={child.studentId} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {child.fullName} ({child.admissionNo})
+                  </h2>
+                </div>
+                {child.virtualAccount ? (
+                  <p className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+                    <strong>Pay via Bank Transfer ({child.virtualAccount.bankName}):</strong>{" "}
+                    {child.virtualAccount.accountNumber} — {child.virtualAccount.accountName}
+                  </p>
+                ) : null}
+                {child.invoices.length === 0 ? (
+                  <p className="text-sm text-slate-600">No invoices generated yet.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 text-sm">
+                    {child.invoices.map((inv) => (
+                      <li key={inv.id} className="flex items-center justify-between py-2">
+                        <span>
+                          Total: <strong>{formatNaira(inv.totalKobo)}</strong> &middot; Paid:{" "}
+                          {formatNaira(inv.paidKobo)}
+                        </span>
+                        <Badge
+                          tone={
+                            inv.status === "paid"
+                              ? "emerald"
+                              : inv.status === "partial"
+                                ? "amber"
+                                : "rose"
+                          }
+                        >
+                          {inv.status}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </PortalShell>
+    );
+  }
+
+  const [summary, options] = await Promise.all([
+    getFeeSummary(tenant.id),
+    listRosterOptions(tenant.id),
+  ]);
 
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/fees">
@@ -54,12 +119,24 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
         </Card>
       </div>
 
-      <Card>
-        <h2 className="mb-3 text-base font-semibold text-slate-900">
-          Record Offline Bank Transfer / Cash Payment
-        </h2>
-        <ManualPaymentForm />
-      </Card>
+      <div className="space-y-6">
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">
+            Fee Structures &amp; Class Invoices
+          </h2>
+          <FeeStructureAndInvoiceForm
+            terms={options.terms.map((t) => ({ id: t.id, name: t.name }))}
+            classes={options.classes.map((c) => ({ id: c.id, name: c.name }))}
+          />
+        </Card>
+
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">
+            Record Offline Bank Transfer / Cash Payment
+          </h2>
+          <ManualPaymentForm />
+        </Card>
+      </div>
     </PortalShell>
   );
 }
