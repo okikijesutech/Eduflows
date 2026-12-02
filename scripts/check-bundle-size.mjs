@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-// 200 kB budget (~170 kB Next.js 16 + React 19 baseline + ~30 kB headroom)
-const MAX_CLIENT_JS_GZIP_BYTES = 200 * 1024;
+// Total across all route chunks combined + per-chunk limit to enforce lazy splitting
+const MAX_TOTAL_CLIENT_JS_GZIP_BYTES = 250 * 1024;
+const MAX_SINGLE_CHUNK_GZIP_BYTES = 100 * 1024;
 const CHUNKS_DIR = path.join(process.cwd(), ".next", "static", "chunks");
 
 if (!fs.existsSync(CHUNKS_DIR)) {
@@ -26,18 +27,31 @@ function walkJsFiles(dir) {
 
 const files = walkJsFiles(CHUNKS_DIR);
 let totalGzipBytes = 0;
+let maxChunkBytes = 0;
 
 for (const file of files) {
-  const content = fs.readFileSync(file);
-  totalGzipBytes += zlib.gzipSync(content).length;
+  const gzipSize = zlib.gzipSync(fs.readFileSync(file)).length;
+  totalGzipBytes += gzipSize;
+  if (gzipSize > maxChunkBytes) maxChunkBytes = gzipSize;
 }
 
 const totalKb = (totalGzipBytes / 1024).toFixed(2);
-const maxKb = (MAX_CLIENT_JS_GZIP_BYTES / 1024).toFixed(2);
+const maxKb = (MAX_TOTAL_CLIENT_JS_GZIP_BYTES / 1024).toFixed(2);
+const largestKb = (maxChunkBytes / 1024).toFixed(2);
+const singleLimitKb = (MAX_SINGLE_CHUNK_GZIP_BYTES / 1024).toFixed(2);
 
-console.log(`Total client JS chunks (gzipped): ${totalKb} kB (limit: ${maxKb} kB)`);
+console.log(
+  `Client JS chunks (gzipped): total ${totalKb} kB (limit ${maxKb} kB), largest chunk ${largestKb} kB (limit ${singleLimitKb} kB)`,
+);
 
-if (totalGzipBytes > MAX_CLIENT_JS_GZIP_BYTES) {
-  console.error(`Bundle size check failed: ${totalKb} kB exceeds ${maxKb} kB limit.`);
+if (totalGzipBytes > MAX_TOTAL_CLIENT_JS_GZIP_BYTES) {
+  console.error(`Bundle size check failed: total ${totalKb} kB exceeds ${maxKb} kB limit.`);
+  process.exit(1);
+}
+
+if (maxChunkBytes > MAX_SINGLE_CHUNK_GZIP_BYTES) {
+  console.error(
+    `Bundle size check failed: largest chunk ${largestKb} kB exceeds ${singleLimitKb} kB limit.`,
+  );
   process.exit(1);
 }
