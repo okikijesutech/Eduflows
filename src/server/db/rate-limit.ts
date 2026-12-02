@@ -9,6 +9,8 @@ export async function incrementRateLimitBucket(
   const db = getAppDb();
   const now = new Date();
   const nextReset = new Date(now.getTime() + windowMs);
+  const nowIso = now.toISOString();
+  const nextResetIso = nextReset.toISOString();
 
   const [row] = await db
     .insert(rateLimits)
@@ -20,8 +22,8 @@ export async function incrementRateLimitBucket(
     .onConflictDoUpdate({
       target: rateLimits.key,
       set: {
-        count: sql`CASE WHEN ${rateLimits.resetAt} <= ${now} THEN 1 ELSE ${rateLimits.count} + 1 END`,
-        resetAt: sql`CASE WHEN ${rateLimits.resetAt} <= ${now} THEN ${nextReset} ELSE ${rateLimits.resetAt} END`,
+        count: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowIso}::timestamptz THEN 1 ELSE ${rateLimits.count} + 1 END`,
+        resetAt: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowIso}::timestamptz THEN ${nextResetIso}::timestamptz ELSE ${rateLimits.resetAt} END`,
       },
     })
     .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });

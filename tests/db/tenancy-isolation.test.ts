@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { consumeRateLimit } from "@/server/auth/rate-limit";
 import { createTwoFakeSchools, type SeededSchool } from "@/server/db/seed";
 import { findActiveMembership, findActiveTenantBySlug } from "@/server/db/tenancy";
 import {
@@ -45,5 +46,16 @@ describe.skipIf(!hasDbEnv)("Phase 1 multi-school membership isolation", () => {
 
     expect(memA?.role).toBe("teacher");
     expect(memB).toBeNull();
+  });
+
+  it("increments Postgres rate_limits bucket cleanly", async () => {
+    const key = `test-otp-${crypto.randomUUID()}`;
+    const r1 = await consumeRateLimit(key, 2, 60_000);
+    const r2 = await consumeRateLimit(key, 2, 60_000);
+    const r3 = await consumeRateLimit(key, 2, 60_000);
+
+    expect(r1.allowed).toBe(true);
+    expect(r2.allowed).toBe(true);
+    expect(r3.allowed).toBe(false);
   });
 });
