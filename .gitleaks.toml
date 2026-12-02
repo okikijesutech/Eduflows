@@ -4,10 +4,13 @@ title = "EduFlows Gitleaks Configuration"
 useDefault = true
 
 [allowlist]
-description = "Ignore lockfiles, build outputs, and documented placeholder examples"
+description = "Ignore lockfiles, build outputs, documented examples, and fake unit-test fixtures"
 paths = [
   '''pnpm-lock\.yaml''',
   '''\.next/''',
   '''node_modules/''',
   '''\.env\.example''',
+]
+regexes = [
+  '''monnify_secret_test_123''',
 ]
