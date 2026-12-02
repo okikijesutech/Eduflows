@@ -3,11 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Card, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
-import { getRosterSummary } from "@/server/db/roster";
+import { getRosterSummary, listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
 const CsvUploadForm = dynamic(() =>
   import("./csv-upload-form").then((mod) => ({ default: mod.CsvUploadForm })),
+);
+const RosterSetupForm = dynamic(() =>
+  import("./setup-form").then((mod) => ({ default: mod.RosterSetupForm })),
 );
 
 export default async function SchoolRosterPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -18,7 +21,10 @@ export default async function SchoolRosterPage({ params }: { params: Promise<{ s
   const session = await requireTenantSession(tenant.id, ["admin"]);
   if (!session) redirect("/login");
 
-  const summary = await getRosterSummary(tenant.id);
+  const [summary, options] = await Promise.all([
+    getRosterSummary(tenant.id),
+    listRosterOptions(tenant.id),
+  ]);
 
   const stats = [
     { label: "Classes", value: summary.classes },
@@ -40,17 +46,27 @@ export default async function SchoolRosterPage({ params }: { params: Promise<{ s
         ))}
       </div>
 
-      <Card>
-        <h2 className="text-base font-semibold text-slate-900">Bulk CSV Import</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Required columns: <code className="rounded bg-slate-100 px-1">admission_no</code>,{" "}
-          <code className="rounded bg-slate-100 px-1">first_name</code>,{" "}
-          <code className="rounded bg-slate-100 px-1">last_name</code>,{" "}
-          <code className="rounded bg-slate-100 px-1">guardian_name</code>,{" "}
-          <code className="rounded bg-slate-100 px-1">guardian_phone</code>.
-        </p>
-        <CsvUploadForm />
-      </Card>
+      <div className="space-y-6">
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">
+            Academic Structure &amp; Staff Setup
+          </h2>
+          <RosterSetupForm sessions={options.sessions.map((s) => ({ id: s.id, name: s.name }))} />
+        </Card>
+
+        <Card>
+          <h2 className="text-base font-semibold text-slate-900">Bulk CSV Import</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Required columns: <code className="rounded bg-slate-100 px-1">admission_no</code>,{" "}
+            <code className="rounded bg-slate-100 px-1">first_name</code>,{" "}
+            <code className="rounded bg-slate-100 px-1">last_name</code>,{" "}
+            <code className="rounded bg-slate-100 px-1">guardian_name</code>,{" "}
+            <code className="rounded bg-slate-100 px-1">guardian_phone</code>. Parents receive
+            portal login access automatically.
+          </p>
+          <CsvUploadForm />
+        </Card>
+      </div>
     </PortalShell>
   );
 }

@@ -3,10 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Card, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import { listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
 const AttendanceSyncStatus = dynamic(() =>
   import("./attendance-client").then((mod) => ({ default: mod.AttendanceSyncStatus })),
+);
+const AttendanceChecklist = dynamic(() =>
+  import("./attendance-checklist").then((mod) => ({ default: mod.AttendanceChecklist })),
 );
 
 export default async function SchoolAttendancePage({
@@ -21,19 +25,31 @@ export default async function SchoolAttendancePage({
   const session = await requireTenantSession(tenant.id, ["admin", "teacher"]);
   if (!session) redirect("/login");
 
+  const options = await listRosterOptions(tenant.id);
+
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/attendance">
       <PageHeader
         title="Daily Attendance"
         subtitle="Offline-tolerant attendance marking with automatic parent alerts."
       />
-      <Card className="space-y-4">
-        <p className="text-sm text-slate-600">
-          Submissions made while offline are queued safely on your device and synced automatically
-          when your connection returns.
-        </p>
+      <div className="space-y-6">
         <AttendanceSyncStatus />
-      </Card>
+        <Card>
+          <AttendanceChecklist
+            classArms={options.classArms.map((a) => ({
+              id: a.id,
+              label: `${a.className} ${a.name}`,
+            }))}
+            students={options.students.map((s) => ({
+              id: s.id,
+              admissionNo: s.admissionNo,
+              fullName: `${s.firstName} ${s.lastName}`,
+              classArmId: s.classArmId,
+            }))}
+          />
+        </Card>
+      </div>
     </PortalShell>
   );
 }
