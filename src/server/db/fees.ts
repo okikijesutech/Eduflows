@@ -6,6 +6,7 @@ import {
   classArms,
   feePayments,
   feeStructures,
+  guardianLinks,
   studentInvoices,
   students,
   studentVirtualAccounts,
@@ -328,5 +329,56 @@ export async function settleMonnifyTransferByAccountRef(input: {
     amountKobo: input.amountKobo,
     channel: "monnify",
     providerRef: input.transactionReference,
+  });
+}
+
+export async function getParentInvoicesAndAccounts(tenantId: string, guardianUserId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const linked = await tx
+      .select({
+        studentId: students.id,
+        admissionNo: students.admissionNo,
+        firstName: students.firstName,
+        lastName: students.lastName,
+      })
+      .from(guardianLinks)
+      .innerJoin(students, eq(guardianLinks.studentId, students.id))
+      .where(
+        and(eq(guardianLinks.tenantId, tenantId), eq(guardianLinks.guardianUserId, guardianUserId)),
+      );
+
+    if (linked.length === 0) return [];
+
+    const studentIds = linked.map((s) => s.studentId);
+    const invoices = await tx
+      .select()
+      .from(studentInvoices)
+      .where(
+        and(eq(studentInvoices.tenantId, tenantId), inArray(studentInvoices.studentId, studentIds)),
+      );
+
+    const accounts = await tx
+      .select()
+      .from(studentVirtualAccounts)
+      .where(
+        and(
+          eq(studentVirtualAccounts.tenantId, tenantId),
+          inArray(studentVirtualAccounts.studentId, studentIds),
+        ),
+      );
+
+    const accountByStudent = new Map(accounts.map((a) => [a.studentId, a]));
+
+    return linked.map((s) => {
+      const studentInvs = invoices.filter((inv) => inv.studentId === s.studentId);
+      const va = accountByStudent.get(s.studentId) ?? null;
+      return {
+        studentId: s.studentId,
+        admissionNo: s.admissionNo,
+        fullName: `${s.firstName} ${s.lastName}`,
+        virtualAccount: va,
+        invoices: studentInvs,
+      };
+    });
   });
 }

@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { formatAdmissionNumber } from "@/server/admissions/admission-no";
+import { ensureTenantMembership } from "./memberships";
 import { withTenant } from "./rls";
 import {
   admissionApplications,
@@ -195,9 +196,17 @@ export async function convertApplicantToStudent(
       throw new Error("Failed to create student record.");
     }
 
+    const guardianUserId = await ensureTenantMembership(tx, {
+      tenantId,
+      phoneNumber: app.guardianPhone,
+      fullName: app.guardianName,
+      role: "parent",
+    });
+
     await tx.insert(guardianLinks).values({
       tenantId,
       studentId: student.id,
+      guardianUserId,
       guardianName: app.guardianName,
       guardianPhone: app.guardianPhone,
       relationship: app.relationship,

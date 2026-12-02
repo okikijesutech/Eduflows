@@ -1,4 +1,5 @@
 import { and, count, eq, sql } from "drizzle-orm";
+import { ensureTenantMembership, ensureTenantMembershipsBatch } from "./memberships";
 import { withTenant } from "./rls";
 import {
   academicSessions,
@@ -121,10 +122,18 @@ export async function createStaffProfile(
   input: { staffNo: string; fullName: string; phoneNumber: string; roleTitle?: string },
 ) {
   return withTenant(tenantId, async (tx) => {
+    const userId = await ensureTenantMembership(tx, {
+      tenantId,
+      phoneNumber: input.phoneNumber,
+      fullName: input.fullName,
+      role: "teacher",
+    });
+
     const [row] = await tx
       .insert(staffProfiles)
       .values({
         tenantId,
+        userId,
         staffNo: input.staffNo,
         fullName: input.fullName,
         phoneNumber: input.phoneNumber,
@@ -132,7 +141,7 @@ export async function createStaffProfile(
       })
       .onConflictDoUpdate({
         target: [staffProfiles.tenantId, staffProfiles.staffNo],
-        set: { fullName: input.fullName, phoneNumber: input.phoneNumber },
+        set: { fullName: input.fullName, phoneNumber: input.phoneNumber, userId },
       })
       .returning();
     return row;
@@ -151,6 +160,48 @@ export async function getRosterSummary(tenantId: string) {
       guardians: Number(guardianCount?.value ?? 0),
       staff: Number(staffCount?.value ?? 0),
       classes: Number(classCount?.value ?? 0),
+    };
+  });
+}
+
+export async function listRosterOptions(tenantId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [sessionRows, termRows, armRows, subjectRows, studentRows, classRows] = await Promise.all(
+      [
+        tx.select().from(academicSessions),
+        tx.select().from(terms),
+        tx
+          .select({
+            id: classArms.id,
+            name: classArms.name,
+            classId: classes.id,
+            className: classes.name,
+          })
+          .from(classArms)
+          .innerJoin(classes, eq(classArms.classId, classes.id)),
+        tx.select().from(subjects),
+        tx
+          .select({
+            id: students.id,
+            admissionNo: students.admissionNo,
+            firstName: students.firstName,
+            lastName: students.lastName,
+            classArmId: students.classArmId,
+          })
+          .from(students)
+          .where(eq(students.status, "active"))
+          .limit(300),
+        tx.select().from(classes),
+      ],
+    );
+
+    return {
+      sessions: sessionRows,
+      terms: termRows,
+      classArms: armRows,
+      classes: classRows,
+      subjects: subjectRows,
+      students: studentRows,
     };
   });
 }
@@ -221,6 +272,16 @@ export async function bulkUpsertStudentsAndGuardians(
       upsertedStudents += insertedStudents.length;
 
       const studentIdByAdm = new Map(insertedStudents.map((s) => [s.admissionNo, s.id]));
+      const guardianUserByPhone = await ensureTenantMembershipsBatch(
+        tx,
+        tenantId,
+        batch.map((r) => ({
+          phoneNumber: r.guardianPhone,
+          fullName: r.guardianName,
+          role: "parent" as const,
+        })),
+      );
+
       const guardianValues = batch
         .map((r) => {
           const studentId = studentIdByAdm.get(r.admissionNo);
@@ -228,6 +289,7 @@ export async function bulkUpsertStudentsAndGuardians(
           return {
             tenantId,
             studentId,
+            guardianUserId: guardianUserByPhone.get(r.guardianPhone) ?? null,
             guardianName: r.guardianName,
             guardianPhone: r.guardianPhone,
             relationship: r.relationship,
