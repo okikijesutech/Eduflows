@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { extractTenantSlug } from "@/server/tenancy/subdomain";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "eduflows.ng";
   const host = request.headers.get("host");
   const slug = extractTenantSlug(host, rootDomain);
