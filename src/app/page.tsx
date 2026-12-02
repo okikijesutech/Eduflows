@@ -41,7 +41,7 @@ const TIERS = [
   {
     name: "Pro",
     price: "₦25,000",
-    period: "per term (AFED Pilot)",
+    period: "per term (Pilot)",
     highlight: true,
     items: [
       "Up to 1,500 students",
@@ -100,7 +100,7 @@ export default function HomePage() {
         {/* Hero */}
         <section className="grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
-            <Badge tone="emerald">AFED 100-School Pilot Open</Badge>
+            <Badge tone="emerald">100-School Pilot Open</Badge>
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
               Attendance, WAEC report cards, and school fees—built for Nigerian private schools.
             </h1>
@@ -110,7 +110,7 @@ export default function HomePage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#pilot" className={BUTTON_PRIMARY_CLS}>
-                Join the AFED Pilot
+                Join the Pilot
               </a>
               <a href="#pricing" className={BUTTON_SECONDARY_CLS}>
                 View Pricing
@@ -160,7 +160,7 @@ export default function HomePage() {
         <section id="pricing" className="mt-16">
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">Simple NGN Pricing</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Start free or join the AFED pilot on Pro for ~1,500 students.
+            Start free or join the pilot on Pro for ~1,500 students.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {TIERS.map((tier) => (
@@ -190,7 +190,7 @@ export default function HomePage() {
         <section id="pilot" className="mt-16">
           <Card className="bg-indigo-950 text-white">
             <h2 className="text-xl font-bold sm:text-2xl">
-              Ready to onboard your school to the AFED Pilot?
+              Ready to onboard your school to the Pilot?
             </h2>
             <p className="mt-2 text-sm text-indigo-100">
               We provision your school subdomain, import your student roster CSV, and train your
@@ -198,7 +198,7 @@ export default function HomePage() {
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <a
-                href="mailto:hello@eduflows.ng?subject=EduFlows%20AFED%20Pilot%20Onboarding"
+                href="mailto:hello@eduflows.ng?subject=EduFlows%20Pilot%20Onboarding"
                 className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-indigo-950 hover:bg-indigo-50"
               >
                 Request Pilot Onboarding
