@@ -24,7 +24,7 @@ export type OutboxEventType = "attendance.absent_alert" | "announcement.broadcas
 export type OutboxStatus = "pending" | "dispatched" | "failed";
 export type GradingScale = "waec" | "af";
 export type InvoiceStatus = "unpaid" | "partial" | "paid";
-export type PaymentChannel = "paystack" | "bank_transfer" | "cash";
+export type PaymentChannel = "paystack" | "monnify" | "bank_transfer" | "cash";
 export type ApplicationStatus = "pending" | "shortlisted" | "admitted" | "rejected" | "enrolled";
 export type ExamAlignment = "WAEC" | "NECO" | "JAMB" | "BECE" | "NERDC";
 export type LessonNoteStatus = "draft" | "submitted" | "approved" | "revision_requested";
@@ -628,3 +628,27 @@ export const lessonNoteEditSignals = pgTable("lesson_note_edit_signals", {
   editSummary: jsonb("edit_summary").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Monnify dedicated virtual bank accounts per student (RLS enforced).
+ */
+export const studentVirtualAccounts = pgTable(
+  "student_virtual_accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    accountReference: text("account_reference").notNull().unique(),
+    accountNumber: text("account_number").notNull(),
+    bankName: text("bank_name").notNull(),
+    accountName: text("account_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("student_virtual_accounts_tenant_student_idx").on(table.tenantId, table.studentId),
+  ],
+);

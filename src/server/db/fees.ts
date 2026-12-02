@@ -1,4 +1,5 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
 import {
   auditLogs,
@@ -7,6 +8,7 @@ import {
   feeStructures,
   studentInvoices,
   students,
+  studentVirtualAccounts,
   type PaymentChannel,
 } from "./schema";
 
@@ -192,7 +194,12 @@ export async function recordPaymentIdempotent(
     await tx.insert(auditLogs).values({
       tenantId,
       actorUserId: input.recordedByUserId ?? null,
-      action: input.channel === "paystack" ? "fee.paystack_settled" : "fee.manual_payment",
+      action:
+        input.channel === "paystack"
+          ? "fee.paystack_settled"
+          : input.channel === "monnify"
+            ? "fee.monnify_settled"
+            : "fee.manual_payment",
       targetType: "student_invoice",
       targetId: input.invoiceId,
       metadata: {
@@ -225,5 +232,101 @@ export async function getFeeSummary(tenantId: string) {
       collectedKobo,
       arrearsKobo: Math.max(0, expectedKobo - collectedKobo),
     };
+  });
+}
+
+export async function getStudentVirtualAccount(tenantId: string, studentId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(studentVirtualAccounts)
+      .where(
+        and(
+          eq(studentVirtualAccounts.tenantId, tenantId),
+          eq(studentVirtualAccounts.studentId, studentId),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  });
+}
+
+export async function upsertStudentVirtualAccount(
+  tenantId: string,
+  input: {
+    studentId: string;
+    accountReference: string;
+    accountNumber: string;
+    bankName: string;
+    accountName: string;
+  },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .insert(studentVirtualAccounts)
+      .values({
+        tenantId,
+        studentId: input.studentId,
+        accountReference: input.accountReference,
+        accountNumber: input.accountNumber,
+        bankName: input.bankName,
+        accountName: input.accountName,
+      })
+      .onConflictDoUpdate({
+        target: [studentVirtualAccounts.tenantId, studentVirtualAccounts.studentId],
+        set: {
+          accountReference: input.accountReference,
+          accountNumber: input.accountNumber,
+          bankName: input.bankName,
+          accountName: input.accountName,
+        },
+      })
+      .returning();
+
+    return row;
+  });
+}
+
+export async function settleMonnifyTransferByAccountRef(input: {
+  accountReference: string;
+  amountKobo: number;
+  transactionReference: string;
+}) {
+  const { db } = getMigrationConnection();
+  const [va] = await db
+    .select({
+      tenantId: studentVirtualAccounts.tenantId,
+      studentId: studentVirtualAccounts.studentId,
+    })
+    .from(studentVirtualAccounts)
+    .where(eq(studentVirtualAccounts.accountReference, input.accountReference))
+    .limit(1);
+
+  if (!va) {
+    throw new Error("Unknown Monnify account reference.");
+  }
+
+  const invoiceId = await withTenant(va.tenantId, async (tx) => {
+    const [inv] = await tx
+      .select({ id: studentInvoices.id })
+      .from(studentInvoices)
+      .where(
+        and(eq(studentInvoices.tenantId, va.tenantId), eq(studentInvoices.studentId, va.studentId)),
+      )
+      .orderBy(desc(studentInvoices.createdAt))
+      .limit(1);
+
+    return inv?.id ?? null;
+  });
+
+  if (!invoiceId) {
+    throw new Error("No invoice found for student virtual account.");
+  }
+
+  return recordPaymentIdempotent(va.tenantId, {
+    invoiceId,
+    amountKobo: input.amountKobo,
+    channel: "monnify",
+    providerRef: input.transactionReference,
   });
 }

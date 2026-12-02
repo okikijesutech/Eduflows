@@ -25,6 +25,7 @@ export {
   feeStructures,
   studentInvoices,
   feePayments,
+  studentVirtualAccounts,
   auditLogs,
   admissionApplications,
   curriculumSchemes,
