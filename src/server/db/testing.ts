@@ -12,6 +12,7 @@ import {
   rlsSmokeRecords,
   studentInvoices,
   students,
+  studentVirtualAccounts,
   subjectScores,
   user,
   type MembershipRole,
@@ -176,6 +177,11 @@ export async function countEditSignalsForTenant(tenantId: string): Promise<numbe
     const rows = await tx.select({ id: lessonNoteEditSignals.id }).from(lessonNoteEditSignals);
     return rows.length;
   });
+}
+
+export async function listVirtualAccountsWithoutTenantContext(): Promise<unknown[]> {
+  const appDb = getAppDb();
+  return appDb.select({ id: studentVirtualAccounts.id }).from(studentVirtualAccounts);
 }
 
 export async function findStudentIdByAdmissionNo(

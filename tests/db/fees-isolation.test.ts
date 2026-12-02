@@ -3,7 +3,10 @@ import {
   createFeeStructure,
   generateTermInvoicesForClass,
   getFeeSummary,
+  getStudentVirtualAccount,
   recordPaymentIdempotent,
+  settleMonnifyTransferByAccountRef,
+  upsertStudentVirtualAccount,
 } from "@/server/db/fees";
 import {
   bulkUpsertStudentsAndGuardians,
@@ -18,6 +21,7 @@ import {
   findInvoiceIdForStudent,
   findStudentIdByAdmissionNo,
   listInvoicesWithoutTenantContext,
+  listVirtualAccountsWithoutTenantContext,
 } from "@/server/db/testing";
 
 const hasDbEnv = Boolean(process.env.DATABASE_URL && process.env.DIRECT_DATABASE_URL);
@@ -117,5 +121,36 @@ describe.skipIf(!hasDbEnv)("Phase 5 fees idempotency, audit logs, and RLS isolat
     expect(await countAuditLogsForTenant(schoolA.id)).toBeGreaterThanOrEqual(3);
     expect(await countAuditLogsForTenant(schoolB.id)).toBe(0);
     expect(await listInvoicesWithoutTenantContext()).toHaveLength(0);
+
+    // Monnify virtual account settlement + idempotency + RLS isolation
+    const accountRef = `eduflows:${schoolA.id}:${studentId}`;
+    await upsertStudentVirtualAccount(schoolA.id, {
+      studentId,
+      accountReference: accountRef,
+      accountNumber: "5051500001",
+      bankName: "Moniepoint MFB",
+      accountName: `${schoolA.name} - Sadiq Musa`,
+    });
+
+    const m1 = await settleMonnifyTransferByAccountRef({
+      accountReference: accountRef,
+      amountKobo: 2_000_000,
+      transactionReference: "MNFY_TX_001",
+    });
+    expect(m1.applied).toBe(true);
+    expect(m1.paidKobo).toBe(5_000_000);
+    expect(m1.status).toBe("paid");
+
+    // Duplicate Monnify webhook must not double-credit
+    const m1Dup = await settleMonnifyTransferByAccountRef({
+      accountReference: accountRef,
+      amountKobo: 2_000_000,
+      transactionReference: "MNFY_TX_001",
+    });
+    expect(m1Dup.applied).toBe(false);
+
+    // School B and unscoped queries cannot see School A's virtual account
+    expect(await getStudentVirtualAccount(schoolB.id, studentId)).toBeNull();
+    expect(await listVirtualAccountsWithoutTenantContext()).toHaveLength(0);
   });
 });
