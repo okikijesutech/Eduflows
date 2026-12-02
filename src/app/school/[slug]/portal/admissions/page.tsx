@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader, type BadgeTone } from "@/components/ui";
@@ -5,6 +6,10 @@ import { requireTenantSession } from "@/server/auth/context";
 import type { ApplicationStatus } from "@/server/db";
 import { listApplications } from "@/server/db/admissions";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+const AdmissionsRowActions = dynamic(() =>
+  import("./admissions-actions").then((mod) => ({ default: mod.AdmissionsRowActions })),
+);
 
 const STATUS_TONE: Record<ApplicationStatus, BadgeTone> = {
   pending: "amber",
@@ -45,15 +50,18 @@ export default async function SchoolAdmissionsPage({
           {apps.map((app) => (
             <Card key={app.id} className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {app.firstName} {app.lastName}
-                </p>
-                <p className="text-xs text-slate-600">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {app.firstName} {app.lastName}
+                  </p>
+                  <Badge tone={STATUS_TONE[app.status]}>{app.status}</Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
                   Target: {app.targetClassName} &middot; Guardian: {app.guardianName} (
                   {app.guardianPhone})
                 </p>
               </div>
-              <Badge tone={STATUS_TONE[app.status]}>{app.status}</Badge>
+              <AdmissionsRowActions applicationId={app.id} status={app.status} />
             </Card>
           ))}
         </div>

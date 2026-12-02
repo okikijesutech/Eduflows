@@ -1,9 +1,14 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { listAnnouncements } from "@/server/db/daily-ops";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+const AnnouncementForm = dynamic(() =>
+  import("./announcement-form").then((mod) => ({ default: mod.AnnouncementForm })),
+);
 
 export default async function SchoolAnnouncementsPage({
   params,
@@ -22,6 +27,13 @@ export default async function SchoolAnnouncementsPage({
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/announcements">
       <PageHeader title="Announcements" subtitle="School-wide notices and updates." />
+
+      {session.role === "admin" ? (
+        <Card className="mb-6">
+          <h2 className="mb-3 text-base font-semibold text-slate-900">New Announcement</h2>
+          <AnnouncementForm />
+        </Card>
+      ) : null}
 
       {items.length === 0 ? (
         <EmptyState

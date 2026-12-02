@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader, type BadgeTone } from "@/components/ui";
@@ -5,6 +6,13 @@ import { requireTenantSession } from "@/server/auth/context";
 import type { LessonNoteStatus } from "@/server/db";
 import { listConfirmedSchemes, listLessonNotes } from "@/server/db/ai-lessons";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
+
+const LessonGeneratorForm = dynamic(() =>
+  import("./lessons-client").then((mod) => ({ default: mod.LessonGeneratorForm })),
+);
+const LessonNoteActions = dynamic(() =>
+  import("./lessons-client").then((mod) => ({ default: mod.LessonNoteActions })),
+);
 
 const NOTE_TONE: Record<LessonNoteStatus, BadgeTone> = {
   draft: "slate",
@@ -33,22 +41,42 @@ export default async function SchoolLessonsPage({ params }: { params: Promise<{ 
         subtitle={`Grounded in ${schemes.length} confirmed JSS 1 schemes of work (BECE/NERDC aligned).`}
       />
 
+      <Card className="mb-6">
+        <h2 className="mb-3 text-base font-semibold text-slate-900">Generate Draft</h2>
+        <LessonGeneratorForm
+          schemes={schemes.map((s) => ({
+            id: s.id,
+            subject: s.subject,
+            topic: s.topic,
+            weekNumber: s.weekNumber,
+          }))}
+        />
+      </Card>
+
       {notes.length === 0 ? (
         <EmptyState
           title="No lesson notes generated yet"
-          description="Generate curriculum-grounded notes for JSS 1 Basic Science & Mathematics."
+          description="Select a confirmed JSS 1 scheme above to generate your first lesson note."
         />
       ) : (
         <div className="space-y-3">
           {notes.map((n) => (
-            <Card key={n.id} className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">{n.title}</p>
-                {n.reviewComment ? (
-                  <p className="mt-1 text-xs text-slate-600">Review note: {n.reviewComment}</p>
-                ) : null}
+            <Card key={n.id} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{n.title}</p>
+                  {n.reviewComment ? (
+                    <p className="mt-1 text-xs text-slate-600">Review note: {n.reviewComment}</p>
+                  ) : null}
+                </div>
+                <Badge tone={NOTE_TONE[n.status]}>{n.status.replace("_", " ")}</Badge>
               </div>
-              <Badge tone={NOTE_TONE[n.status]}>{n.status.replace("_", " ")}</Badge>
+              <LessonNoteActions
+                lessonNoteId={n.id}
+                status={n.status}
+                editedContent={n.editedContent}
+                role={session.role}
+              />
             </Card>
           ))}
         </div>
