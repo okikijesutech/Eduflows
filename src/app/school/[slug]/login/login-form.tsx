@@ -23,14 +23,15 @@ export function LoginForm({ schoolName }: { schoolName: string }) {
       const res = await fetch("/api/auth/phone-number/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumber: phone }),
+        body: JSON.stringify({ phoneNumber: phone.trim() }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
+          message?: string;
           error?: { message?: string };
         } | null;
         setIsError(true);
-        setStatus(body?.error?.message ?? "Failed to send OTP.");
+        setStatus(body?.message ?? body?.error?.message ?? "Failed to send OTP.");
         return;
       }
       setStep("otp");
@@ -49,11 +50,17 @@ export function LoginForm({ schoolName }: { schoolName: string }) {
       const res = await fetch("/api/auth/phone-number/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumber: phone, code }),
+        body: JSON.stringify({ phoneNumber: phone.trim(), code: code.trim() }),
       });
       if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          message?: string;
+          error?: { message?: string };
+        } | null;
         setIsError(true);
-        setStatus("Invalid or expired code. Please try again.");
+        setStatus(
+          body?.message ?? body?.error?.message ?? "Invalid or expired code. Please try again.",
+        );
         return;
       }
       router.push("/portal");

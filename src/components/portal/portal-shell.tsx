@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui";
 import type { MembershipRole } from "@/server/db";
 import { NavIcon, type NavIconName } from "./nav-icons";
+import { SignOutButton } from "./sign-out-button";
 
 interface NavItem {
   href: string;
@@ -71,7 +72,7 @@ export function PortalShell({
             <Badge tone="indigo">{role}</Badge>
           </div>
         </div>
-        <nav aria-label="Primary navigation" className="flex flex-col gap-1">
+        <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1">
           {allItems.map((item) => {
             const active = activePath === item.href;
             return (
@@ -90,14 +91,20 @@ export function PortalShell({
             );
           })}
         </nav>
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <SignOutButton />
+        </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
           <p className="truncate text-base font-bold text-slate-900">{schoolName}</p>
-          <Badge tone="indigo">{role}</Badge>
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge tone="indigo">{role}</Badge>
+            <SignOutButton compact />
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10 print:p-0">

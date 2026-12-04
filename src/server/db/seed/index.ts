@@ -2,11 +2,14 @@ import { fakerEN_NG as faker } from "@faker-js/faker";
 import { eq } from "drizzle-orm";
 import { closeDbConnections, getMigrationConnection } from "../client";
 import { seedJss1PilotSchemes } from "../ai-lessons";
+import { bulkUpsertStudentsAndGuardians, createStaffProfile } from "../roster";
 import { memberships, tenants, user } from "../schema";
 import { assertNotProduction } from "./guard";
 
 const SEED_VALUE = 42;
 export const DEMO_ADMIN_PHONE = "+2348030000001";
+export const DEMO_TEACHER_PHONE = "+2348030000002";
+export const DEMO_PARENT_PHONE = "+2348030000003";
 
 export interface SeededSchool {
   id: string;
@@ -89,6 +92,29 @@ export async function createTwoFakeSchools(): Promise<{
   return { schoolA, schoolB, demoAdminUserId };
 }
 
+async function seedDemoRoles(tenantId: string): Promise<void> {
+  await createStaffProfile(tenantId, {
+    staffNo: "SEED-STF-001",
+    fullName: "Demo Teacher",
+    phoneNumber: DEMO_TEACHER_PHONE,
+    roleTitle: "Class Teacher",
+  });
+
+  await bulkUpsertStudentsAndGuardians(tenantId, [
+    {
+      admissionNo: "SEED-STU-001",
+      firstName: "Amina",
+      lastName: "Bello",
+      gender: "F",
+      className: "",
+      armName: "",
+      guardianName: "Demo Parent",
+      guardianPhone: DEMO_PARENT_PHONE,
+      relationship: "guardian",
+    },
+  ]);
+}
+
 const isDirectExecution =
   typeof process !== "undefined" &&
   process.argv[1]?.replace(/\\/g, "/").endsWith("src/server/db/seed/index.ts");
@@ -96,8 +122,11 @@ const isDirectExecution =
 if (isDirectExecution) {
   createTwoFakeSchools()
     .then(async ({ schoolA, schoolB }) => {
+      await seedDemoRoles(schoolA.id);
       console.log("Seeded schools:", schoolA.slug, schoolB.slug);
       console.log("Demo admin phone:", DEMO_ADMIN_PHONE);
+      console.log("Demo teacher phone:", DEMO_TEACHER_PHONE);
+      console.log("Demo parent phone:", DEMO_PARENT_PHONE);
       await closeDbConnections();
     })
     .catch(async (error) => {
