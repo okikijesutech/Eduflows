@@ -14,6 +14,12 @@ const FeeStructureAndInvoiceForm = dynamic(() =>
 const ManualPaymentForm = dynamic(() =>
   import("./fees-actions").then((mod) => ({ default: mod.ManualPaymentForm })),
 );
+const PaystackPayButton = dynamic(() =>
+  import("./fees-actions").then((mod) => ({ default: mod.PaystackPayButton })),
+);
+const ReserveVirtualAccountForm = dynamic(() =>
+  import("./fees-actions").then((mod) => ({ default: mod.ReserveVirtualAccountForm })),
+);
 
 function formatNaira(kobo: number): string {
   return `₦${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
@@ -29,6 +35,7 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
 
   if (session.role !== "admin") {
     const children = await getParentInvoicesAndAccounts(tenant.id, session.userId);
+    const paystackEnabled = Boolean(process.env.PAYSTACK_SECRET_KEY);
     return (
       <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/fees">
         <PageHeader title="Fees & Payments" subtitle="View term invoices and transfer accounts." />
@@ -57,22 +64,30 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
                 ) : (
                   <ul className="divide-y divide-slate-100 text-sm">
                     {child.invoices.map((inv) => (
-                      <li key={inv.id} className="flex items-center justify-between py-2">
+                      <li
+                        key={inv.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                      >
                         <span>
                           Total: <strong>{formatNaira(inv.totalKobo)}</strong> &middot; Paid:{" "}
                           {formatNaira(inv.paidKobo)}
                         </span>
-                        <Badge
-                          tone={
-                            inv.status === "paid"
-                              ? "emerald"
-                              : inv.status === "partial"
-                                ? "amber"
-                                : "rose"
-                          }
-                        >
-                          {inv.status}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            tone={
+                              inv.status === "paid"
+                                ? "emerald"
+                                : inv.status === "partial"
+                                  ? "amber"
+                                  : "rose"
+                            }
+                          >
+                            {inv.status}
+                          </Badge>
+                          {paystackEnabled && inv.status !== "paid" ? (
+                            <PaystackPayButton invoiceId={inv.id} />
+                          ) : null}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -141,6 +156,19 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
           <FeeStructureAndInvoiceForm
             terms={options.terms.map((t) => ({ id: t.id, name: t.name }))}
             classes={options.classes.map((c) => ({ id: c.id, name: c.name }))}
+          />
+        </Card>
+
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">
+            Reserve Monnify Virtual Account
+          </h2>
+          <ReserveVirtualAccountForm
+            students={options.students.map((s) => ({
+              id: s.id,
+              label: `${s.firstName} ${s.lastName} (${s.admissionNo})`,
+              name: `${s.firstName} ${s.lastName}`,
+            }))}
           />
         </Card>
 

@@ -273,3 +273,121 @@ export function ManualPaymentForm() {
     </form>
   );
 }
+
+export function ReserveVirtualAccountForm({
+  students,
+}: {
+  students: { id: string; label: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [studentId, setStudentId] = useState(students[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
+
+  async function handleReserve(e: FormEvent) {
+    e.preventDefault();
+    const selected = students.find((s) => s.id === studentId);
+    if (!selected) return;
+    setBusy(true);
+    setStatus(null);
+    setIsError(false);
+
+    try {
+      const res = await fetch("/api/school/fees/virtual-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: selected.id, studentName: selected.name }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { bankName: string; accountNumber: string };
+        error?: { message: string };
+      };
+      if (!res.ok || !body.ok || !body.data) {
+        setIsError(true);
+        setStatus(body.error?.message ?? "Failed to reserve Monnify account.");
+        return;
+      }
+      setStatus(`Reserved ${body.data.bankName} ${body.data.accountNumber} for ${selected.name}.`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleReserve} className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="flex-1">
+          <label htmlFor="va-student" className="block text-sm font-medium text-slate-800">
+            Student
+          </label>
+          <select
+            id="va-student"
+            value={studentId}
+            onChange={(e) => setStudentId(e.target.value)}
+            className={INPUT_CLS}
+          >
+            {students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" disabled={busy || !studentId} className={BUTTON_SECONDARY_CLS}>
+          {busy ? "Reserving..." : "Reserve Virtual Account"}
+        </button>
+      </div>
+      {status ? (
+        <p role="status" className={`text-xs ${isError ? "text-rose-700" : "text-emerald-700"}`}>
+          {status}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+export function PaystackPayButton({ invoiceId }: { invoiceId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handlePay() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/school/fees/paystack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceId }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { authorizationUrl: string };
+        error?: { message: string };
+      };
+      if (!res.ok || !body.ok || !body.data?.authorizationUrl) {
+        setError(body.error?.message ?? "Could not start Paystack checkout.");
+        return;
+      }
+      window.location.assign(body.data.authorizationUrl);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={handlePay}
+        className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+      >
+        {busy ? "Redirecting..." : "Pay Online with Paystack"}
+      </button>
+      {error ? <span className="text-[11px] text-rose-700">{error}</span> : null}
+    </div>
+  );
+}

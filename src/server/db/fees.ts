@@ -382,3 +382,21 @@ export async function getParentInvoicesAndAccounts(tenantId: string, guardianUse
     });
   });
 }
+
+export async function getInvoiceForCheckout(tenantId: string, invoiceId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: studentInvoices.id,
+        studentId: studentInvoices.studentId,
+        totalKobo: studentInvoices.totalKobo,
+        paidKobo: studentInvoices.paidKobo,
+        status: studentInvoices.status,
+      })
+      .from(studentInvoices)
+      .where(and(eq(studentInvoices.tenantId, tenantId), eq(studentInvoices.id, invoiceId)))
+      .limit(1);
+
+    return row ?? null;
+  });
+}
