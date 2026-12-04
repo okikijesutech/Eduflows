@@ -123,74 +123,90 @@ export async function findActiveMembership(
   });
 }
 
-/**
- * Superadmin provisioning helper using the privileged migration connection
- * because it creates a new tenant and assigns its initial admin membership.
- */
-export async function createTenantWithAdmin(input: {
+export type MigrationTx = Parameters<
+  Parameters<ReturnType<typeof getMigrationConnection>["db"]["transaction"]>[0]
+>[0];
+
+export interface CreateTenantWithAdminInput {
   slug: string;
   name: string;
   tier: TenantTier;
   adminPhone: string;
   adminName: string;
-}): Promise<{ tenant: ResolvedTenant; adminUserId: string }> {
-  const { db } = getMigrationConnection();
+}
 
-  return db.transaction(async (tx) => {
-    const [existingTenant] = await tx
-      .select({ id: tenants.id })
-      .from(tenants)
-      .where(eq(tenants.slug, input.slug))
-      .limit(1);
+/**
+ * Creates a tenant and its initial admin membership inside an existing
+ * privileged transaction.
+ */
+export async function createTenantWithAdminInTx(
+  tx: MigrationTx,
+  input: CreateTenantWithAdminInput,
+): Promise<{ tenant: ResolvedTenant; adminUserId: string }> {
+  const [existingTenant] = await tx
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(eq(tenants.slug, input.slug))
+    .limit(1);
 
-    if (existingTenant) {
-      throw new Error(`School slug '${input.slug}' is already taken.`);
-    }
+  if (existingTenant) {
+    throw new Error(`School slug '${input.slug}' is already taken.`);
+  }
 
-    const [tenant] = await tx
-      .insert(tenants)
-      .values({
-        slug: input.slug,
-        name: input.name,
-        tier: input.tier,
-        status: "active",
-      })
-      .returning({
-        id: tenants.id,
-        slug: tenants.slug,
-        name: tenants.name,
-        tier: tenants.tier,
-        status: tenants.status,
-      });
-
-    if (!tenant) {
-      throw new Error("Failed to create tenant.");
-    }
-
-    const [existingUser] = await tx
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.phoneNumber, input.adminPhone))
-      .limit(1);
-
-    let adminUserId = existingUser?.id;
-    if (!adminUserId) {
-      adminUserId = crypto.randomUUID();
-      await tx.insert(user).values({
-        id: adminUserId,
-        name: input.adminName,
-        phoneNumber: input.adminPhone,
-        phoneNumberVerified: true,
-      });
-    }
-
-    await tx.insert(memberships).values({
-      tenantId: tenant.id,
-      userId: adminUserId,
-      role: "admin",
+  const [tenant] = await tx
+    .insert(tenants)
+    .values({
+      slug: input.slug,
+      name: input.name,
+      tier: input.tier,
       status: "active",
+    })
+    .returning({
+      id: tenants.id,
+      slug: tenants.slug,
+      name: tenants.name,
+      tier: tenants.tier,
+      status: tenants.status,
     });
 
-    return { tenant, adminUserId };
+  if (!tenant) {
+    throw new Error("Failed to create tenant.");
+  }
+
+  const [existingUser] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.phoneNumber, input.adminPhone))
+    .limit(1);
+
+  let adminUserId = existingUser?.id;
+  if (!adminUserId) {
+    adminUserId = crypto.randomUUID();
+    await tx.insert(user).values({
+      id: adminUserId,
+      name: input.adminName,
+      phoneNumber: input.adminPhone,
+      phoneNumberVerified: true,
+    });
+  }
+
+  await tx.insert(memberships).values({
+    tenantId: tenant.id,
+    userId: adminUserId,
+    role: "admin",
+    status: "active",
   });
+
+  return { tenant, adminUserId };
+}
+
+/**
+ * Superadmin provisioning helper using the privileged migration connection
+ * because it creates a new tenant and assigns its initial admin membership.
+ */
+export async function createTenantWithAdmin(
+  input: CreateTenantWithAdminInput,
+): Promise<{ tenant: ResolvedTenant; adminUserId: string }> {
+  const { db } = getMigrationConnection();
+  return db.transaction((tx) => createTenantWithAdminInTx(tx, input));
 }

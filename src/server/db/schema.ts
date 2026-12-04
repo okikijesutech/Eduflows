@@ -13,6 +13,7 @@ import {
 export type TenantTier = "free" | "pro" | "enterprise";
 export type TenantStatus = "active" | "suspended";
 export type MembershipRole = "admin" | "teacher" | "student" | "parent";
+export type PilotApplicationStatus = "pending" | "approved" | "rejected" | "provisioned";
 export type MembershipStatus = "active" | "suspended";
 export type TermName = "First Term" | "Second Term" | "Third Term";
 export type StudentGender = "M" | "F";
@@ -652,3 +653,25 @@ export const studentVirtualAccounts = pgTable(
     uniqueIndex("student_virtual_accounts_tenant_student_idx").on(table.tenantId, table.studentId),
   ],
 );
+
+/**
+ * Pilot onboarding applications (global intake queue prior to tenant provisioning).
+ */
+export const pilotApplications = pgTable("pilot_applications", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  schoolName: text("school_name").notNull(),
+  cityState: text("city_state").notNull(),
+  desiredSlug: text("desired_slug").notNull(),
+  estimatedStudents: integer("estimated_students").notNull(),
+  requestedTier: text("requested_tier").$type<TenantTier>().notNull().default("pro"),
+  contactName: text("contact_name").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  contactEmail: text("contact_email"),
+  status: text("status").$type<PilotApplicationStatus>().notNull().default("pending"),
+  provisionedTenantId: uuid("provisioned_tenant_id").references(() => tenants.id, {
+    onDelete: "set null",
+  }),
+  reviewNote: text("review_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
