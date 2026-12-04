@@ -4,10 +4,13 @@ import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
 import { resolveTenantEntitlements } from "@/server/billing/entitlements";
-import { getStudentReportCard } from "@/server/db/results";
-import { listRosterOptions } from "@/server/db/roster";
+import { getSchoolBranding, getStudentReportCard } from "@/server/db/results";
+import { listLinkedStudentsForUser, listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
+const BrandingSettingsForm = dynamic(() =>
+  import("./branding-form").then((mod) => ({ default: mod.BrandingSettingsForm })),
+);
 const ReportCardPicker = dynamic(() =>
   import("./results-client").then((mod) => ({ default: mod.ReportCardPicker })),
 );
@@ -30,18 +33,25 @@ export default async function SchoolResultsPage({
   const session = await requireTenantSession(tenant.id);
   if (!session) redirect("/login");
 
-  const options = await listRosterOptions(tenant.id);
-  const enforcePublished = session.role === "student" || session.role === "parent";
+  const isStaff = session.role === "admin" || session.role === "teacher";
+  const [options, linkedStudents, branding] = await Promise.all([
+    listRosterOptions(tenant.id),
+    isStaff ? Promise.resolve(null) : listLinkedStudentsForUser(tenant.id, session.userId),
+    session.role === "admin" ? getSchoolBranding(tenant.id) : Promise.resolve(null),
+  ]);
+
+  const pickerStudents = isStaff ? options.students : (linkedStudents ?? []);
+  const enforcePublished = !isStaff;
   const report =
     query.termId && query.studentId
       ? await getStudentReportCard(tenant.id, {
           termId: query.termId,
           studentId: query.studentId,
           enforcePublished,
+          allowedStudentIds: isStaff ? undefined : pickerStudents.map((s) => s.id),
         })
       : null;
 
-  const isStaff = session.role === "admin" || session.role === "teacher";
   const entitlements = resolveTenantEntitlements(tenant);
 
   return (
@@ -68,7 +78,7 @@ export default async function SchoolResultsPage({
         <Card>
           <ReportCardPicker
             terms={options.terms.map((t) => ({ id: t.id, name: t.name }))}
-            students={options.students.map((s) => ({
+            students={pickerStudents.map((s) => ({
               id: s.id,
               label: `${s.firstName} ${s.lastName} (${s.admissionNo})`,
             }))}
@@ -93,6 +103,12 @@ export default async function SchoolResultsPage({
                 classArmId: s.classArmId,
               }))}
             />
+          </Card>
+        ) : null}
+
+        {session.role === "admin" && branding ? (
+          <Card>
+            <BrandingSettingsForm initial={branding} />
           </Card>
         ) : null}
       </div>
