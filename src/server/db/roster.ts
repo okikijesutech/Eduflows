@@ -375,3 +375,52 @@ export async function bulkUpsertStudentsAndGuardians(
     return { upsertedStudents, upsertedGuardians };
   });
 }
+
+export interface LinkedStudentSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  admissionNo: string;
+}
+
+/**
+ * Returns only students linked to the given guardian/user inside the tenant.
+ */
+export async function listLinkedStudentsForUser(
+  tenantId: string,
+  userId: string,
+): Promise<LinkedStudentSummary[]> {
+  return withTenant(tenantId, async (tx) => {
+    return tx
+      .select({
+        id: students.id,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        admissionNo: students.admissionNo,
+      })
+      .from(guardianLinks)
+      .innerJoin(students, eq(guardianLinks.studentId, students.id))
+      .where(and(eq(guardianLinks.tenantId, tenantId), eq(guardianLinks.guardianUserId, userId)));
+  });
+}
+
+export async function isStudentLinkedToUser(
+  tenantId: string,
+  userId: string,
+  studentId: string,
+): Promise<boolean> {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select({ id: guardianLinks.id })
+      .from(guardianLinks)
+      .where(
+        and(
+          eq(guardianLinks.tenantId, tenantId),
+          eq(guardianLinks.guardianUserId, userId),
+          eq(guardianLinks.studentId, studentId),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  });
+}

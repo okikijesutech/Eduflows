@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireTenantSession } from "@/server/auth/context";
 import { assertFeatureEnabled, FeatureLockedError } from "@/server/billing/entitlements";
 import { getStudentVirtualAccount, upsertStudentVirtualAccount } from "@/server/db/fees";
+import { isStudentLinkedToUser } from "@/server/db/roster";
 import { reserveStudentVirtualAccount } from "@/server/fees/monnify";
 import { errorResponse, okResponse } from "@/server/http/response";
 import { resolveTenantFromHost } from "@/server/tenancy/resolve";
@@ -27,6 +28,17 @@ export async function GET(request: NextRequest) {
   const studentId = request.nextUrl.searchParams.get("studentId");
   if (!studentId || !z.string().uuid().safeParse(studentId).success) {
     return errorResponse("VALIDATION_ERROR", "Valid studentId query parameter is required.", 400);
+  }
+
+  if (session.role !== "admin") {
+    const linked = await isStudentLinkedToUser(tenant.id, session.userId, studentId);
+    if (!linked) {
+      return errorResponse(
+        "FORBIDDEN",
+        "You can only view virtual accounts for linked students.",
+        403,
+      );
+    }
   }
 
   return okResponse(await getStudentVirtualAccount(tenant.id, studentId), 200);

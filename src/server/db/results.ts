@@ -203,8 +203,17 @@ export async function publishTermResults(
 
 export async function getStudentReportCard(
   tenantId: string,
-  input: { termId: string; studentId: string; enforcePublished: boolean },
+  input: {
+    termId: string;
+    studentId: string;
+    enforcePublished: boolean;
+    allowedStudentIds?: string[];
+  },
 ) {
+  if (input.allowedStudentIds && !input.allowedStudentIds.includes(input.studentId)) {
+    return null;
+  }
+
   return withTenant(tenantId, async (tx) => {
     const [tenantRow] = await tx
       .select({ name: tenants.name, slug: tenants.slug })
