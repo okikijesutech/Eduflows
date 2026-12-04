@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { formatAdmissionNumber } from "@/server/admissions/admission-no";
 import { ensureTenantMembership } from "./memberships";
 import { withTenant } from "./rls";
+import { assertStudentQuotaForTx } from "./roster";
 import {
   admissionApplications,
   auditLogs,
@@ -178,6 +179,8 @@ export async function convertApplicantToStudent(
       seq: Number(seqRow.claimedSeq),
       className: app.targetClassName,
     });
+
+    await assertStudentQuotaForTx(tx, tenantId, [admissionNo]);
 
     const [student] = await tx
       .insert(students)

@@ -1,6 +1,7 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { PlanLimitError, resolveTenantEntitlements } from "@/server/billing/entitlements";
 import { ensureTenantMembership, ensureTenantMembershipsBatch } from "./memberships";
-import { withTenant } from "./rls";
+import { withTenant, type TenantTx } from "./rls";
 import {
   academicSessions,
   classArms,
@@ -9,11 +10,61 @@ import {
   staffProfiles,
   students,
   subjects,
+  tenants,
   terms,
   type GuardianRelationship,
   type StudentGender,
   type TermName,
 } from "./schema";
+
+/**
+ * Checks whether adding `incomingAdmissionNos` would exceed the tenant's plan student quota.
+ */
+export async function assertStudentQuotaForTx(
+  tx: TenantTx,
+  tenantId: string,
+  incomingAdmissionNos: string[],
+): Promise<void> {
+  const [tenantRow] = await tx
+    .select({
+      tier: tenants.tier,
+      trialEndsAt: tenants.trialEndsAt,
+      graceEndsAt: tenants.graceEndsAt,
+      studentQuotaOverride: tenants.studentQuotaOverride,
+      enabledModules: tenants.enabledModules,
+    })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+
+  if (!tenantRow) return;
+  const { maxStudents } = resolveTenantEntitlements(tenantRow);
+  if (maxStudents === null) return;
+
+  const [countRow] = await tx
+    .select({ total: count() })
+    .from(students)
+    .where(eq(students.tenantId, tenantId));
+  const currentTotal = Number(countRow?.total ?? 0);
+
+  const uniqueIncoming = Array.from(new Set(incomingAdmissionNos.filter(Boolean)));
+  let existingOverlap = 0;
+  for (let i = 0; i < uniqueIncoming.length; i += 500) {
+    const slice = uniqueIncoming.slice(i, i + 500);
+    const existingRows = await tx
+      .select({ admissionNo: students.admissionNo })
+      .from(students)
+      .where(and(eq(students.tenantId, tenantId), inArray(students.admissionNo, slice)));
+    existingOverlap += existingRows.length;
+  }
+
+  const netNew = Math.max(0, uniqueIncoming.length - existingOverlap);
+  if (currentTotal + netNew > maxStudents) {
+    throw new PlanLimitError(
+      `Student limit (${maxStudents}) reached for your current plan. Upgrade to Pro to add more students.`,
+    );
+  }
+}
 
 export interface StudentImportRow {
   admissionNo: string;
@@ -219,6 +270,12 @@ export async function bulkUpsertStudentsAndGuardians(
   }
 
   return withTenant(tenantId, async (tx) => {
+    await assertStudentQuotaForTx(
+      tx,
+      tenantId,
+      rows.map((r) => r.admissionNo),
+    );
+
     // Preload existing class arms for quick lookup
     const existingArms = await tx
       .select({

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { resolveTenantEntitlements } from "@/server/billing/entitlements";
 import { getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
 import {
@@ -7,6 +8,7 @@ import {
   guardianLinks,
   outboxEvents,
   students,
+  tenants,
   type AnnouncementAudience,
   type AttendanceStatus,
 } from "./schema";
@@ -67,7 +69,23 @@ export async function markClassAttendanceBatch(
     const shouldNotify = input.notifyParents !== false;
     const absentIds = input.entries.filter((e) => e.status === "absent").map((e) => e.studentId);
 
+    let smsAlertsAllowed = false;
     if (shouldNotify && absentIds.length > 0) {
+      const [tenantRow] = await tx
+        .select({
+          tier: tenants.tier,
+          trialEndsAt: tenants.trialEndsAt,
+          graceEndsAt: tenants.graceEndsAt,
+          studentQuotaOverride: tenants.studentQuotaOverride,
+          enabledModules: tenants.enabledModules,
+        })
+        .from(tenants)
+        .where(eq(tenants.id, tenantId))
+        .limit(1);
+      smsAlertsAllowed = tenantRow ? resolveTenantEntitlements(tenantRow).smsAlerts : false;
+    }
+
+    if (shouldNotify && smsAlertsAllowed && absentIds.length > 0) {
       const guardians = await tx
         .select({
           studentId: students.id,

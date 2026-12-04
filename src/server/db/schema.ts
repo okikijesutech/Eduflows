@@ -12,6 +12,12 @@ import {
 
 export type TenantTier = "free" | "pro" | "enterprise";
 export type TenantStatus = "active" | "suspended";
+export interface EnabledModulesOverride {
+  smsAlerts?: boolean;
+  resultsWrite?: boolean;
+  feesWrite?: boolean;
+  aiLessons?: boolean;
+}
 export type MembershipRole = "admin" | "teacher" | "student" | "parent";
 export type PilotApplicationStatus = "pending" | "approved" | "rejected" | "provisioned";
 export type MembershipStatus = "active" | "suspended";
@@ -36,6 +42,10 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   tier: text("tier").$type<TenantTier>().notNull().default("free"),
   status: text("status").$type<TenantStatus>().notNull().default("active"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  graceEndsAt: timestamp("grace_ends_at", { withTimezone: true }),
+  studentQuotaOverride: integer("student_quota_override"),
+  enabledModules: jsonb("enabled_modules").$type<EnabledModulesOverride>(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

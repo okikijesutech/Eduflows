@@ -35,10 +35,13 @@ export async function createTwoFakeSchools(): Promise<{
   const schoolAData = {
     slug: `lagos-academy-${suffix}`,
     name: `${faker.person.lastName()} Royal Academy, Lagos`,
+    tier: "pro" as const,
+    studentQuotaOverride: 2000,
   };
   const schoolBData = {
     slug: `abuja-college-${suffix}`,
     name: `${faker.person.lastName()} Heritage College, Abuja`,
+    tier: "free" as const,
   };
 
   const [schoolA] = await db
@@ -46,7 +49,11 @@ export async function createTwoFakeSchools(): Promise<{
     .values(schoolAData)
     .onConflictDoUpdate({
       target: tenants.slug,
-      set: { name: schoolAData.name },
+      set: {
+        name: schoolAData.name,
+        tier: schoolAData.tier,
+        studentQuotaOverride: schoolAData.studentQuotaOverride,
+      },
     })
     .returning({ id: tenants.id, slug: tenants.slug, name: tenants.name });
 
