@@ -1,22 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { isAuthorizedSuperadminRequest } from "@/server/admin/superadmin-auth";
 import { provisionSchool } from "@/server/admin/tenants";
 import { errorResponse, okResponse } from "@/server/http/response";
 
-function isAuthorizedSuperadmin(request: NextRequest): boolean {
-  const expected = process.env.SUPERADMIN_API_KEY;
-  const provided = request.headers.get("x-superadmin-key");
-  if (!expected || !provided) return false;
-
-  const expectedBuf = Buffer.from(expected, "utf8");
-  const providedBuf = Buffer.from(provided, "utf8");
-  if (expectedBuf.length !== providedBuf.length) return false;
-
-  return timingSafeEqual(expectedBuf, providedBuf);
-}
-
 export async function POST(request: NextRequest) {
-  if (!isAuthorizedSuperadmin(request)) {
+  if (!isAuthorizedSuperadminRequest(request)) {
     return errorResponse("UNAUTHORIZED", "Superadmin authorization required.", 401);
   }
 
