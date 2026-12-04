@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
 import {
@@ -6,6 +6,7 @@ import {
   schoolBranding,
   tenants,
   user,
+  type EnabledModulesOverride,
   type MembershipRole,
   type TenantTier,
 } from "./schema";
@@ -16,6 +17,15 @@ export interface ResolvedTenant {
   name: string;
   tier: TenantTier;
   status: "active" | "suspended";
+  trialEndsAt?: Date | null;
+  graceEndsAt?: Date | null;
+  studentQuotaOverride?: number | null;
+  enabledModules?: EnabledModulesOverride | null;
+}
+
+export async function checkDatabaseReady(): Promise<void> {
+  const db = getAppDb();
+  await db.execute(sql`SELECT 1`);
 }
 
 export async function findActiveTenantBySlug(slug: string): Promise<ResolvedTenant | null> {
@@ -27,6 +37,10 @@ export async function findActiveTenantBySlug(slug: string): Promise<ResolvedTena
       name: tenants.name,
       tier: tenants.tier,
       status: tenants.status,
+      trialEndsAt: tenants.trialEndsAt,
+      graceEndsAt: tenants.graceEndsAt,
+      studentQuotaOverride: tenants.studentQuotaOverride,
+      enabledModules: tenants.enabledModules,
     })
     .from(tenants)
     .where(and(eq(tenants.slug, slug), eq(tenants.status, "active")))
