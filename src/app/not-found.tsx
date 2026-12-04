@@ -25,12 +25,9 @@ export default function NotFoundPage() {
             <Link href="/" className={`${BUTTON_PRIMARY_CLS} flex-1`}>
               Back to EduFlows Home
             </Link>
-            <a
-              href="mailto:hello@eduflows.ng?subject=EduFlows%20Pilot%20Application"
-              className={`${BUTTON_SECONDARY_CLS} flex-1`}
-            >
+            <Link href="/pilot" className={`${BUTTON_SECONDARY_CLS} flex-1`}>
               Join Pilot / Get Help
-            </a>
+            </Link>
           </div>
         </Card>
       </div>
