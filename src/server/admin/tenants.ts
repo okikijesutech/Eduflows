@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { normalizePhoneNumber } from "@/server/auth/phone";
 import { createTenantWithAdmin } from "@/server/db/tenancy";
+import { isReservedSubdomain } from "@/server/tenancy/subdomain";
 
 export const provisionSchoolSchema = z.object({
   slug: z
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/, "Invalid school slug"),
+    .regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/, "Invalid school slug")
+    .refine((s) => !isReservedSubdomain(s), "This subdomain is reserved."),
   name: z.string().trim().min(2).max(120),
   tier: z.enum(["free", "pro", "enterprise"]).default("free"),
   adminName: z.string().trim().min(2).max(100),

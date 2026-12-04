@@ -1,7 +1,14 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import { getAppDb, getMigrationConnection } from "./client";
 import { withTenant } from "./rls";
-import { memberships, tenants, user, type MembershipRole, type TenantTier } from "./schema";
+import {
+  memberships,
+  schoolBranding,
+  tenants,
+  user,
+  type MembershipRole,
+  type TenantTier,
+} from "./schema";
 
 export interface ResolvedTenant {
   id: string;
@@ -26,6 +33,69 @@ export async function findActiveTenantBySlug(slug: string): Promise<ResolvedTena
     .limit(1);
 
   return row ?? null;
+}
+
+export interface PublicSchoolSearchResult {
+  slug: string;
+  name: string;
+}
+
+/**
+ * Searches active schools by name or slug without exposing PII, tiers, or counts.
+ */
+export async function searchActiveTenants(
+  query: string,
+  limit = 8,
+): Promise<PublicSchoolSearchResult[]> {
+  const cleaned = query.trim();
+  if (cleaned.length < 2) {
+    return [];
+  }
+
+  const pattern = `%${cleaned.replace(/[%_\\]/g, "\\$&")}%`;
+  const db = getAppDb();
+
+  return db
+    .select({
+      slug: tenants.slug,
+      name: tenants.name,
+    })
+    .from(tenants)
+    .where(
+      and(
+        eq(tenants.status, "active"),
+        or(ilike(tenants.name, pattern), ilike(tenants.slug, pattern)),
+      ),
+    )
+    .orderBy(asc(tenants.name))
+    .limit(Math.min(Math.max(limit, 1), 15));
+}
+
+export interface PublicSchoolBranding {
+  motto: string | null;
+  address: string | null;
+  logoDataUrl: string | null;
+}
+
+/**
+ * Loads public school branding for the tenant landing page (excludes stampDataUrl).
+ */
+export async function findPublicSchoolBranding(
+  tenantId: string,
+): Promise<PublicSchoolBranding | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx
+      .select({
+        motto: schoolBranding.motto,
+        address: schoolBranding.address,
+        logoDataUrl: schoolBranding.logoDataUrl,
+      })
+      .from(schoolBranding)
+      .where(eq(schoolBranding.tenantId, tenantId))
+      .limit(1);
+
+    return row ?? null;
+  });
 }
 
 export async function findActiveMembership(
