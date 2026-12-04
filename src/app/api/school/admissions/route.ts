@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireTenantSession } from "@/server/auth/context";
+import { PlanLimitError } from "@/server/billing/entitlements";
 import {
   configureAdmissionNumberFormat,
   convertApplicantToStudent,
@@ -86,6 +87,9 @@ export async function PATCH(request: NextRequest) {
         );
     }
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return errorResponse(error.code, error.message, error.status);
+    }
     const message = error instanceof Error ? error.message : "Admissions action failed.";
     return errorResponse("ADMISSIONS_ERROR", message, 400);
   }

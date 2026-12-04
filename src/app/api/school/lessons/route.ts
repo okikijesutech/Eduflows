@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireTenantSession } from "@/server/auth/context";
+import { assertFeatureEnabled, FeatureLockedError } from "@/server/billing/entitlements";
 import {
   editAndSubmitLessonNote,
   generateAndSaveLessonNote,
@@ -46,6 +47,15 @@ export async function POST(request: NextRequest) {
 
   const session = await requireTenantSession(tenant.id, ["admin", "teacher"], request.headers);
   if (!session) return errorResponse("UNAUTHORIZED", "Teacher or admin access required.", 401);
+
+  try {
+    assertFeatureEnabled(tenant, "aiLessons");
+  } catch (error) {
+    if (error instanceof FeatureLockedError) {
+      return errorResponse(error.code, error.message, error.status);
+    }
+    throw error;
+  }
 
   let body: unknown;
   try {

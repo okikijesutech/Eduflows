@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { requireTenantSession } from "@/server/auth/context";
+import { PlanLimitError } from "@/server/billing/entitlements";
 import { bulkUpsertStudentsAndGuardians } from "@/server/db/roster";
 import { errorResponse, okResponse } from "@/server/http/response";
 import { parseStudentRosterCsv } from "@/server/roster/csv";
@@ -47,6 +48,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const summary = await bulkUpsertStudentsAndGuardians(tenant.id, parsed.rows);
-  return okResponse(summary, 200);
+  try {
+    const summary = await bulkUpsertStudentsAndGuardians(tenant.id, parsed.rows);
+    return okResponse(summary, 200);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return errorResponse(error.code, error.message, error.status);
+    }
+    throw error;
+  }
 }

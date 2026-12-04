@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader, type BadgeTone } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import { resolveTenantEntitlements } from "@/server/billing/entitlements";
 import type { LessonNoteStatus } from "@/server/db";
 import { listConfirmedSchemes, listLessonNotes } from "@/server/db/ai-lessons";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -29,6 +30,7 @@ export default async function SchoolLessonsPage({ params }: { params: Promise<{ 
   const session = await requireTenantSession(tenant.id, ["admin", "teacher"]);
   if (!session) redirect("/login");
 
+  const entitlements = resolveTenantEntitlements(tenant);
   const [schemes, notes] = await Promise.all([
     listConfirmedSchemes("JSS 1"),
     listLessonNotes(tenant.id),
@@ -40,6 +42,17 @@ export default async function SchoolLessonsPage({ params }: { params: Promise<{ 
         title="Curriculum Lesson Notes"
         subtitle={`Grounded in ${schemes.length} confirmed JSS 1 schemes of work (BECE/NERDC aligned).`}
       />
+
+      {!entitlements.aiLessons ? (
+        <Card className="mb-6 border-amber-200 bg-amber-50/70">
+          <p className="text-sm font-semibold text-amber-950">
+            AI Lesson Notes require an active Pro or Enterprise plan ({entitlements.planLabel}).
+          </p>
+          <p className="mt-1 text-xs text-amber-900">
+            Existing lesson notes remain readable below. Contact EduFlows support to upgrade.
+          </p>
+        </Card>
+      ) : null}
 
       <Card className="mb-6">
         <h2 className="mb-3 text-base font-semibold text-slate-900">Generate Draft</h2>

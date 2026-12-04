@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireTenantSession } from "@/server/auth/context";
+import { assertFeatureEnabled, FeatureLockedError } from "@/server/billing/entitlements";
 import {
   createFeeStructure,
   generateTermInvoicesForClass,
@@ -48,6 +49,15 @@ export async function POST(request: NextRequest) {
 
   const session = await requireTenantSession(tenant.id, ["admin"], request.headers);
   if (!session) return errorResponse("UNAUTHORIZED", "Admin access required.", 401);
+
+  try {
+    assertFeatureEnabled(tenant, "feesWrite");
+  } catch (error) {
+    if (error instanceof FeatureLockedError) {
+      return errorResponse(error.code, error.message, error.status);
+    }
+    throw error;
+  }
 
   let body: unknown;
   try {

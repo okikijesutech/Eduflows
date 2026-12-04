@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import { resolveTenantEntitlements } from "@/server/billing/entitlements";
 import { getStudentReportCard } from "@/server/db/results";
 import { listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -41,6 +42,7 @@ export default async function SchoolResultsPage({
       : null;
 
   const isStaff = session.role === "admin" || session.role === "teacher";
+  const entitlements = resolveTenantEntitlements(tenant);
 
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/results">
@@ -49,6 +51,19 @@ export default async function SchoolResultsPage({
           title="Term Results"
           subtitle="Published academic grades and printable report cards."
         />
+
+        {isStaff && !entitlements.resultsWrite ? (
+          <Card className="border-amber-200 bg-amber-50/70">
+            <p className="text-sm font-semibold text-amber-950">
+              Recording or publishing new scores requires Pro or Enterprise (
+              {entitlements.planLabel}
+              ).
+            </p>
+            <p className="mt-1 text-xs text-amber-900">
+              Previously published report cards remain accessible below.
+            </p>
+          </Card>
+        ) : null}
 
         <Card>
           <ReportCardPicker

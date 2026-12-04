@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import { resolveTenantEntitlements } from "@/server/billing/entitlements";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
 
 export default async function SchoolPortalPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -12,6 +13,8 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
 
   const session = await requireTenantSession(tenant.id);
   if (!session) redirect("/login");
+
+  const entitlements = resolveTenantEntitlements(tenant);
 
   const cards = [
     ...(session.role === "admin"
@@ -64,7 +67,11 @@ export default async function SchoolPortalPage({ params }: { params: Promise<{ s
       <PageHeader
         title={`${tenant.name} Portal`}
         subtitle="Select a module below or use the navigation bar."
-        action={<Badge tone="slate">{tenant.tier} plan</Badge>}
+        action={
+          <Badge tone={entitlements.inGracePeriod ? "amber" : "slate"}>
+            {entitlements.planLabel}
+          </Badge>
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-2">

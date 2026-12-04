@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireTenantSession } from "@/server/auth/context";
+import { resolveTenantEntitlements } from "@/server/billing/entitlements";
 import { getFeeSummary, getParentInvoicesAndAccounts } from "@/server/db/fees";
 import { listRosterOptions } from "@/server/db/roster";
 import { findActiveTenantBySlug } from "@/server/db/tenancy";
@@ -88,6 +89,7 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
     getFeeSummary(tenant.id),
     listRosterOptions(tenant.id),
   ]);
+  const entitlements = resolveTenantEntitlements(tenant);
 
   return (
     <PortalShell schoolName={tenant.name} role={session.role} activePath="/portal/fees">
@@ -95,6 +97,18 @@ export default async function SchoolFeesPage({ params }: { params: Promise<{ slu
         title="Fees & Collection"
         subtitle="Termly NGN billing, Paystack/Monnify settlements, and arrears."
       />
+
+      {!entitlements.feesWrite ? (
+        <Card className="mb-6 border-amber-200 bg-amber-50/70">
+          <p className="text-sm font-semibold text-amber-950">
+            Creating fee structures, invoices, and payments requires Pro or Enterprise (
+            {entitlements.planLabel}).
+          </p>
+          <p className="mt-1 text-xs text-amber-900">
+            Existing fee ledgers and payment records remain readable below.
+          </p>
+        </Card>
+      ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
