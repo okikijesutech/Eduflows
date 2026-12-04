@@ -18,27 +18,56 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const isSendOtp = pathname.endsWith("/phone-number/send-otp");
+  const isVerifyOtp = pathname.endsWith("/phone-number/verify");
 
-  if (pathname.endsWith("/phone-number/send-otp")) {
-    let phoneKey = "unknown";
+  if (isSendOtp || isVerifyOtp) {
+    let body: Record<string, unknown>;
     try {
-      const cloned = request.clone();
-      const body = (await cloned.json()) as { phoneNumber?: unknown };
-      if (typeof body?.phoneNumber === "string") {
-        phoneKey = normalizePhoneNumber(body.phoneNumber) ?? body.phoneNumber;
-      }
+      body = (await request.json()) as Record<string, unknown>;
     } catch {
       return errorResponse("INVALID_JSON", "Request body must be valid JSON.", 400);
     }
 
-    const limit = await consumeRateLimit(`otp:${phoneKey}`, OTP_MAX_ATTEMPTS, OTP_WINDOW_MS);
-    if (!limit.allowed) {
+    if (typeof body?.phoneNumber !== "string") {
+      return errorResponse("INVALID_PHONE", "Phone number is required.", 400);
+    }
+
+    const normalizedPhone = normalizePhoneNumber(body.phoneNumber);
+    if (!normalizedPhone) {
       return errorResponse(
-        "RATE_LIMITED",
-        "Too many OTP requests. Please wait before trying again.",
-        429,
+        "INVALID_PHONE",
+        "Enter a valid Nigerian phone number (e.g. 08031234567 or +2348031234567).",
+        400,
       );
     }
+
+    if (isSendOtp) {
+      const limit = await consumeRateLimit(
+        `otp:${normalizedPhone}`,
+        OTP_MAX_ATTEMPTS,
+        OTP_WINDOW_MS,
+      );
+      if (!limit.allowed) {
+        return errorResponse(
+          "RATE_LIMITED",
+          "Too many OTP requests. Please wait before trying again.",
+          429,
+        );
+      }
+    }
+
+    const headers = new Headers(request.headers);
+    headers.set("content-type", "application/json");
+    headers.delete("content-length");
+
+    const normalizedRequest = new Request(request.url, {
+      method: request.method,
+      headers,
+      body: JSON.stringify({ ...body, phoneNumber: normalizedPhone }),
+    });
+
+    return getHandler().POST(normalizedRequest);
   }
 
   return getHandler().POST(request);
